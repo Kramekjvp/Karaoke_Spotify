@@ -1,7 +1,9 @@
 // Desenha as telas da demonstração em PNG, com o mesmo código do firmware.
 #include <cstdio>
 
-#include "../src/demo.hpp"
+#include "../src/tela.hpp"
+
+#include "demo.hpp"
 
 int main() {
     LGFX_Sprite tela;

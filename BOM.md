@@ -31,8 +31,8 @@ Dados do [repositório oficial](https://github.com/waveshareteam/ESP32-S3-Touch-
 | --- | --- | --- |
 | Cabo USB | De dados, compatível com a placa | Desde o início |
 | Fonte USB 5 V | 1 A ou mais | Desde o início |
-| Bateria Li-Po 3,7 V com proteção | Cerca de 2000 mAh; conferir conector **e polaridade** da placa | Etapa 5 |
-| Caixa impressa em 3D | Conforme as medidas da placa e da bateria | Etapa 5 |
+| Bateria Li-Po 3,7 V com proteção | Cerca de 2000 mAh; conferir conector **e polaridade** da placa | Etapa 6 |
+| Caixa impressa em 3D | Conforme as medidas da placa e da bateria | Etapa 6 |
 
 Autonomia estimada: 6 a 7 h com 2000 mAh, supondo consumo médio de 250 mA. É preciso medir no aparelho real.
 

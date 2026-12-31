@@ -2,7 +2,7 @@
 
 Gadget de mesa estilo karaokê: mostra numa tela de 3,5" a letra da música que está tocando no Spotify, sincronizada quando possível. Roda inteiro num ESP32-S3, sem Raspberry Pi nem servidor local.
 
-**Estado atual:** o protótipo em Python funciona no PC e serve de referência. O [firmware](firmware/README.md) está na etapa 1: desenha textos fixos, ainda sem Wi-Fi, e falta testá-lo na placa. O restante do que está descrito abaixo como firmware é o projeto dele.
+**Estado atual:** o protótipo em Python funciona no PC e serve de referência. O [firmware](firmware/README.md) está na etapa 2: conecta ao Wi-Fi e mostra a letra sincronizada de uma música fixa, ainda sem Spotify. Falta testá-lo na placa. O restante do que está descrito abaixo como firmware é o projeto dele.
 
 ## Visão geral
 
@@ -67,7 +67,7 @@ Além das transições do diagrama:
 
 - `Pausado` também vale para `SemSincronia` e `SemLetra`, voltando ao estado de origem.
 - Nada tocando leva a `Parado` a partir de qualquer estado de música.
-- Token recusado (`invalid_grant`) leva a `Login`; Wi-Fi perdido leva a `SemWifi`; outras falhas de rede levam a `Erro`, com nova tentativa automática.
+- Token recusado (`invalid_grant`) leva a `Login`; perder o Wi-Fi leva a `SemWifi`, exceto com a letra já na tela, que continua até o fim da música; outras falhas de rede levam a `Erro`, com nova tentativa automática.
 
 ### Login
 
@@ -99,6 +99,7 @@ Problemas conhecidos, que o firmware não deve herdar:
 
 - `line_id` não muda quando a busca termina sem resultado, e o simulador fica em "Buscando letra...".
 - `clean_title` casa trechos dentro de palavras ("live" em "Olive").
+- Sem versão de duração compatível, a pesquisa pode usar a sincronia de outra versão da música, e a letra sai fora do tempo.
 - A espera após o erro 429 ignora `Retry-After`.
 - A busca da letra bloqueia a consulta ao Spotify.
 - `tokens.json` é sobrescrito direto e pode se corromper numa queda de energia.
@@ -107,15 +108,17 @@ Problemas conhecidos, que o firmware não deve herdar:
 ## Plano de desenvolvimento
 
 1. [ ] Tela: desenhar um texto fixo próprio, com acentos e quebra de linha (código pronto; falta testar na placa)
-2. [ ] Wi-Fi e LRCLIB: buscar e sincronizar uma música escolhida no código
-3. [ ] Spotify: música atual, com refresh token gravado à mão
+2. [ ] Wi-Fi e LRCLIB: buscar e sincronizar uma música escolhida no código (código pronto; falta testar na placa)
+3. [ ] Spotify: música atual, com refresh token gravado à mão; guardar também o endereço da capa do álbum
 4. [ ] Login por QR code e portal de configuração do Wi-Fi
-5. [ ] Bateria e caixa
-6. [ ] Criptografia da NVS
+5. [ ] Design: aparência das letras, fundo e capa do álbum quando não houver letra
+6. [ ] Bateria e caixa
+7. [ ] Criptografia da NVS
 
 ## Restrições externas
 
 - **Spotify, acesso:** o nível [Personal](https://developer.spotify.com/personal/documentation/web-api/concepts/access-tiers) (antigo modo de desenvolvimento) é para uso pessoal e não comercial, com até 5 usuários além do dono do app. O dono [precisa ter conta Premium](https://developer.spotify.com/blog/2026-02-06-update-on-developer-access-and-platform-security).
 - **Spotify, letras:** a [política](https://developer.spotify.com/policy) proíbe integrar o conteúdo com letras de outro serviço, e as [orientações de conformidade](https://developer.spotify.com/policy/complying/) citam a sincronização com letras. Os novos termos [valem para apps existentes a partir de 7 de janeiro de 2027](https://developer.spotify.com/blog/2026-12-08-updates-to-spotify-for-developers).
 - **Letras:** são obras protegidas por direito autoral. O repositório não deve incluir letras, nem como exemplo.
+- **Spotify, capa do álbum:** as [diretrizes de design](https://developer.spotify.com/documentation/design) pedem a capa inteira, sem corte, desfoque nem texto por cima, e acompanhada do logo do Spotify e de um link para a música.
 - **Wi-Fi:** o ESP32-S3 só usa redes de 2,4 GHz.

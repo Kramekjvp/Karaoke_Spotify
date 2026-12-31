@@ -1,9 +1,6 @@
 // Testes da quebra de linha. Medidor simples: cada caractere vale 10 px.
-#include <cstdio>
-
 #include "../src/texto.hpp"
-
-static int falhas = 0;
+#include "conferir.hpp"
 
 static int medir(const std::string& s) {
     int n = 0;
@@ -14,9 +11,8 @@ static int medir(const std::string& s) {
 static void conferir(const char* nome, const std::vector<std::string>& obtido,
                      const std::vector<std::string>& esperado) {
     const bool ok = obtido == esperado;
-    printf("%s %s\n", ok ? "ok   " : "FALHA", nome);
+    conferir(nome, ok);
     if (ok) return;
-    ++falhas;
     for (const auto& l : obtido) printf("      obtido: [%s]\n", l.c_str());
 }
 
@@ -42,6 +38,5 @@ int main() {
     limitarLinhas(acento, 1, 60, medir);
     conferir("corte preserva UTF-8", acento, L{"coraç…"});
 
-    printf(falhas ? "\n%d falha(s)\n" : "\ntodos passaram\n", falhas);
-    return falhas != 0;
+    return resumo();
 }
