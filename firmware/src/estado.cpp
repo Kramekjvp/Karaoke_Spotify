@@ -47,14 +47,20 @@ Quadro montarQuadro(const Estado& e, int64_t agoraMs, int ajusteMs) {
     q.titulo = e.faixa.titulo;
     q.artista = e.faixa.artistas;
     q.pausado = !e.faixa.tocando;
+    if (e.capa) q.cor = e.capa->cor;
+    if (e.fase == Fase::Instrumental || e.fase == Fase::SemLetra || e.fase == Fase::ErroLetra) {
+        q.estilo = Quadro::Capa;
+        q.capa = e.capa;
+        q.atual = e.fase == Fase::Instrumental ? "Instrumental"
+                  : e.fase == Fase::SemLetra   ? "Letra não encontrada"
+                                               : "Falha ao buscar a letra";
+        return q;
+    }
+    q.duracaoS = std::max<int>(1, static_cast<int>(e.faixa.duracaoMs / 1000));
+    q.posicaoS = static_cast<int>(std::max<int64_t>(0, e.posicaoMs(agoraMs)) / 1000);
     const bool temVersos = e.letra && !e.letra->versos.empty();
     if (e.fase != Fase::ComLetra || !temVersos) {
-        switch (e.fase) {
-            case Fase::Buscando: q.atual = "Buscando letra..."; break;
-            case Fase::Instrumental: q.atual = "Instrumental"; break;
-            case Fase::ErroLetra: q.atual = "Falha ao buscar a letra"; break;
-            default: q.atual = "Letra não encontrada"; break;
-        }
+        q.atual = "Buscando letra...";
         return q;
     }
 
@@ -73,6 +79,7 @@ Quadro montarQuadro(const Estado& e, int64_t agoraMs, int ajusteMs) {
     }
     const auto verso = [&](int n) { return n >= 0 && n < total ? versos[n].texto : ""; };
     q.estilo = Quadro::Karaoke;
+    q.verso = i;
     q.anterior = verso(i - 1);
     q.atual = verso(i);
     q.proxima = verso(i + 1);

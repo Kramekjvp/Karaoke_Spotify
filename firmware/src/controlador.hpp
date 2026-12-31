@@ -13,6 +13,8 @@ public:
         std::function<ResultadoBusca(const Musica&)> buscarLetra;
         std::function<int64_t()> agoraMs;
         std::function<void(const Estado&)> publicar;  // chamada a cada mudança
+        // Baixa a capa do álbum; vazio se falhar.
+        std::function<std::shared_ptr<const Capa>(const std::string& url)> buscarCapa;
     };
     explicit Controlador(Dependencias d) : _d(std::move(d)) {}
 
@@ -38,5 +40,6 @@ private:
     int64_t _paradoDesdeMs = -1;  // -1 = tocando
     int _falhasSpotify = 0;
     int _falhasLetra = 0;
+    int _tentativasCapa = 0;
     int64_t _novaBuscaMs = 0;
 };

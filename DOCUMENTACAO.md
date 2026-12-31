@@ -2,7 +2,7 @@
 
 Gadget de mesa estilo karaokê: mostra numa tela de 3,5" a letra da música que está tocando no Spotify, sincronizada quando possível. Roda inteiro num ESP32-S3, sem Raspberry Pi nem servidor local.
 
-**Estado atual:** o protótipo em Python funciona no PC e serve de referência. O [firmware](firmware/README.md) está na etapa 4: mostra a letra da música que está tocando no Spotify, com o Wi-Fi e o login configurados pelo celular. Falta testá-lo na placa. O restante do que está descrito abaixo como firmware é o projeto dele.
+**Estado atual:** o protótipo em Python funciona no PC e serve de referência. O [firmware](firmware/README.md) está na etapa 5: mostra a letra da música que está tocando no Spotify, com o Wi-Fi e o login configurados pelo celular e o visual definido. Falta testá-lo na placa. O restante do que está descrito abaixo como firmware é o projeto dele.
 
 ## Visão geral
 
@@ -42,6 +42,21 @@ flowchart TD
 - Calcula a linha atual pelo relógio local, a partir do último `progress_ms` recebido. Não depende da rede para avançar.
 - Redesenha quando muda o estado, a música ou a linha.
 - Usa fonte própria com acentos (ç, ã, é...), pois as fontes padrão não os incluem.
+
+### Visual
+
+| Ponto | Decisão |
+| --- | --- |
+| Disposição | Verso atual grande, à esquerda; o anterior e o próximo menores e apagados |
+| Fundo | Liso, na cor dominante da capa, escurecida até o branco ter contraste de 6:1; `#191414` enquanto a capa não chega |
+| Fonte | Figtree (licença OFL), com a DejaVu para sinais que ela não tem, como ♪ |
+| Sem letra | Capa inteira à esquerda, título e artista à direita, sem QR code |
+| Troca de verso | O texto desliza para cima em 0,3 s, começando 0,15 s antes da hora |
+| Rodapé | Música, artista, logo do Spotify, tempo e barra de progresso |
+
+A capa é baixada depois da letra, que tem prioridade, e reaproveitada entre músicas do mesmo álbum. Só JPEG comum é aceito; se vier no formato progressivo, a tela fica sem a imagem.
+
+Sem o QR code, a tela da capa não traz o link para a música que as diretrizes do Spotify pedem.
 
 ### Estados da tela
 
@@ -121,7 +136,7 @@ Problemas conhecidos, que o firmware não deve herdar:
 2. [ ] Wi-Fi e LRCLIB: buscar e sincronizar uma música escolhida no código (código pronto; falta testar na placa)
 3. [ ] Spotify: música atual, com renovação do token; guardar também o endereço da capa do álbum (código pronto; falta testar na placa)
 4. [ ] Login por QR code e portal de configuração do Wi-Fi (código pronto; falta testar na placa e publicar a página)
-5. [ ] Design: aparência das letras, fundo liso no estilo do app do Spotify e capa do álbum quando não houver letra
+5. [ ] Design: aparência das letras, fundo liso no estilo do app do Spotify e capa do álbum quando não houver letra (código pronto; falta testar na placa)
 6. [ ] Bateria e caixa
 7. [ ] Criptografia da NVS
 

@@ -9,6 +9,7 @@ constexpr int64_t PARADO_MS = 10000;
 constexpr int64_t PAUSA_CURTA_MS = 60000;  // até aqui, uma pausa é vigiada de perto
 constexpr int64_t FOLGA_FIM_MS = 300;      // consulta logo após o fim previsto
 constexpr int64_t MINIMO_MS = 500;
+constexpr int MAX_TENTATIVAS_CAPA = 3;
 
 // 1 -> base, 2 -> 2x, 3 -> 4x..., até o teto.
 int64_t recuo(int falhas, int64_t base, int64_t teto) {
@@ -23,6 +24,7 @@ void Controlador::mudarPara(Fase fase, const std::string& detalhe) {
     if (!_e.comMusica()) {
         _e.faixa = {};
         _e.letra.reset();
+        _e.capa.reset();
     }
     _d.publicar(_e);
 }
@@ -67,19 +69,31 @@ int64_t Controlador::passo() {
 
 int64_t Controlador::receberFaixa(const Faixa& faixa) {
     const bool nova = !_e.comMusica() || _e.faixa.id != faixa.id;
+    if (_e.faixa.capaUrl != faixa.capaUrl) _e.capa.reset();  // outro álbum
     _e.faixa = faixa;
     _e.lidoEmMs = _d.agoraMs();
     if (nova) {
         _e.letra.reset();
         _falhasLetra = 0;
         _novaBuscaMs = 0;
+        _tentativasCapa = 0;
         mudarPara(Fase::Buscando);
     } else {
         _d.publicar(_e);
     }
 
     const bool faltaLetra = _e.fase == Fase::Buscando || _e.fase == Fase::ErroLetra;
-    if (!faltaLetra || _d.agoraMs() < _novaBuscaMs) return proximaConsulta(_d.agoraMs());
+    if (!faltaLetra || _d.agoraMs() < _novaBuscaMs) {
+        // A letra tem prioridade; a capa vem depois.
+        if (_e.capa || faixa.capaUrl.empty() || _tentativasCapa >= MAX_TENTATIVAS_CAPA) {
+            return proximaConsulta(_d.agoraMs());
+        }
+        ++_tentativasCapa;
+        _e.capa = _d.buscarCapa(faixa.capaUrl);
+        if (!_e.capa) return proximaConsulta(_d.agoraMs());
+        _d.publicar(_e);
+        return 0;
+    }
 
     ResultadoBusca r = _d.buscarLetra(
         {faixa.titulo, faixa.artista, static_cast<int>((faixa.duracaoMs + 500) / 1000)});
