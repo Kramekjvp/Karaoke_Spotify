@@ -23,5 +23,7 @@ inline const Quadro DEMO[] = {
      {"Primeira linha de exemplo", "Segunda linha de exemplo", "Terceira, com acentuação",
       "Quarta linha, que é comprida demais e por isso termina cortada", "Quinta linha",
       "Sexta linha", "Sétima linha"}},
+    {Quadro::Karaoke, "Música pausada", "Artista", "Linha anterior", "Linha atual",
+     "Próxima linha", {}, true},
 };
 inline constexpr size_t DEMO_TOTAL = sizeof(DEMO) / sizeof(DEMO[0]);

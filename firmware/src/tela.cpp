@@ -8,6 +8,7 @@
 namespace {
 
 constexpr int MARGEM = 16;
+constexpr int MARGEM_CABECALHO = 40;  // reserva o canto para o símbolo de pausa
 constexpr size_t MAX_LINHAS_GRANDE = 3;
 constexpr size_t MAX_LINHAS_MEDIA = 5;
 
@@ -19,9 +20,10 @@ constexpr uint32_t DESTAQUE = 0x1ED760u;
 
 // Carrega a fonte e devolve o texto quebrado e limitado a `maximo` linhas.
 std::vector<std::string> preparar(lgfx::LGFXBase& g, const uint8_t* fonte,
-                                  const std::string& texto, size_t maximo) {
+                                  const std::string& texto, size_t maximo,
+                                  int margem = MARGEM) {
     g.loadFont(fonte);
-    const int largura = g.width() - 2 * MARGEM;
+    const int largura = g.width() - 2 * margem;
     const Medidor medir = [&g](const std::string& s) { return (int)g.textWidth(s.c_str()); };
     auto linhas = quebrarLinhas(texto, largura, medir);
     limitarLinhas(linhas, maximo, largura, medir);
@@ -46,7 +48,11 @@ void desenharQuadro(lgfx::LGFXBase& g, const Quadro& q) {
     // Cabeçalho: música e artista em uma linha.
     std::string cabecalho = q.titulo;
     if (!q.artista.empty()) cabecalho += " — " + q.artista;
-    escrever(g, preparar(g, FONTE_PEQUENA, cabecalho, 1), 10, CINZA);
+    escrever(g, preparar(g, FONTE_PEQUENA, cabecalho, 1, MARGEM_CABECALHO), 10, CINZA);
+    if (q.pausado) {
+        g.fillRect(MARGEM, 13, 5, 17, BRANCO);
+        g.fillRect(MARGEM + 10, 13, 5, 17, BRANCO);
+    }
     const int topo = 10 + g.fontHeight() + 8;
     g.drawFastHLine(MARGEM, topo, g.width() - 2 * MARGEM, CINZA_ESCURO);
 

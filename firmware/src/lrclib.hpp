@@ -1,7 +1,7 @@
 #pragma once
-#include <functional>
 #include <string>
 
+#include "http.hpp"
 #include "letra.hpp"
 
 struct Musica {
@@ -9,13 +9,6 @@ struct Musica {
     std::string artista;
     int duracaoS = 0;
 };
-
-struct RespostaHttp {
-    int status = 0;  // 0 = falha de rede
-    std::string corpo;
-};
-// Faz um GET. Recebida de fora para a busca poder ser testada no PC.
-using HttpGet = std::function<RespostaHttp(const std::string& url)>;
 
 struct ResultadoBusca {
     enum Tipo { Achou, Instrumental, NaoAchou, Falha } tipo = NaoAchou;
@@ -26,8 +19,6 @@ struct ResultadoBusca {
 // inteiras: "Olive" não conta como "live".
 std::string limparTitulo(const std::string& titulo);
 
-std::string codificarUrl(const std::string& texto);
-
 // Procura com o título original e depois com o limpo. Prefere letra sincronizada
 // de duração compatível; sem ela, usa o texto simples.
-ResultadoBusca buscarLetra(const Musica& musica, const HttpGet& get);
+ResultadoBusca buscarLetra(const Musica& musica, const Http& http);

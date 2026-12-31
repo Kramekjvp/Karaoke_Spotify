@@ -7,8 +7,10 @@
 #include <esp_netif.h>
 #include <esp_wifi.h>
 #include <nvs_flash.h>
+#include <strings.h>
 
 #include <atomic>
+#include <cstdlib>
 #include <cstring>
 
 namespace {
@@ -35,14 +37,12 @@ void aoEvento(void*, esp_event_base_t base, int32_t id, void* dados) {
     }
 }
 
-struct Recebido {
-    std::string corpo;
-    bool grandeDemais = false;
-};
-
 esp_err_t aoReceber(esp_http_client_event_t* e) {
+    auto* r = static_cast<rede::Recebido*>(e->user_data);
+    if (e->event_id == HTTP_EVENT_ON_HEADER && strcasecmp(e->header_key, "Retry-After") == 0) {
+        r->esperaS = std::atoi(e->header_value);
+    }
     if (e->event_id != HTTP_EVENT_ON_DATA) return ESP_OK;
-    auto* r = static_cast<Recebido*>(e->user_data);
     if (r->corpo.size() + e->data_len > MAXIMO_RESPOSTA) {
         r->grandeDemais = true;
     } else {
@@ -95,23 +95,70 @@ std::string rede::motivo() {
     }
 }
 
-RespostaHttp rede::get(const std::string& url) {
-    Recebido recebido;
-    esp_http_client_config_t cfg = {};
-    cfg.url = url.c_str();
-    cfg.user_agent = "LetrasESP32/0.2";
-    cfg.timeout_ms = 15000;
-    cfg.buffer_size_tx = 1024;  // títulos com acentos geram endereços longos
-    cfg.crt_bundle_attach = esp_crt_bundle_attach;
-    cfg.event_handler = aoReceber;
-    cfg.user_data = &recebido;
-    esp_http_client_handle_t cliente = esp_http_client_init(&cfg);
-    if (!cliente) return {};
+rede::Conexao::~Conexao() { fechar(); }
+
+void rede::Conexao::fechar() {
+    if (_cliente) esp_http_client_cleanup(static_cast<esp_http_client_handle_t>(_cliente));
+    _cliente = nullptr;
+}
+
+RespostaHttp rede::Conexao::pedir(const PedidoHttp& pedido) {
+    const bool reaproveitada = _cliente != nullptr;
+    RespostaHttp r = tentar(pedido);
+    // O servidor pode ter encerrado a ligação parada: refaz uma vez, do zero.
+    if (r.status == 0 && reaproveitada) r = tentar(pedido);
+    return r;
+}
+
+RespostaHttp rede::Conexao::tentar(const PedidoHttp& pedido) {
+    auto cliente = static_cast<esp_http_client_handle_t>(_cliente);
+    if (cliente) {
+        if (esp_http_client_set_url(cliente, pedido.url.c_str()) != ESP_OK) {
+            fechar();
+            return {};
+        }
+    } else {
+        esp_http_client_config_t cfg = {};
+        cfg.url = pedido.url.c_str();
+        cfg.user_agent = "LetrasESP32/0.3";
+        cfg.timeout_ms = 10000;
+        cfg.buffer_size = 2048;
+        cfg.buffer_size_tx = 2048;  // cabem o token e endereços longos
+        cfg.crt_bundle_attach = esp_crt_bundle_attach;
+        cfg.event_handler = aoReceber;
+        cfg.user_data = &_recebido;
+        cfg.keep_alive_enable = true;
+        cliente = esp_http_client_init(&cfg);
+        if (!cliente) return {};
+        _cliente = cliente;
+    }
+
+    _recebido = {};
+    if (pedido.autorizacao.empty()) {
+        esp_http_client_delete_header(cliente, "Authorization");
+    } else {
+        esp_http_client_set_header(cliente, "Authorization", pedido.autorizacao.c_str());
+    }
+    const bool post = !pedido.formulario.empty();
+    esp_http_client_set_method(cliente, post ? HTTP_METHOD_POST : HTTP_METHOD_GET);
+    if (post) {
+        esp_http_client_set_header(cliente, "Content-Type", "application/x-www-form-urlencoded");
+    }
+    esp_http_client_set_post_field(cliente, post ? pedido.formulario.c_str() : nullptr,
+                                   static_cast<int>(pedido.formulario.size()));
+
     const esp_err_t erro = esp_http_client_perform(cliente);
-    const int status = erro == ESP_OK ? esp_http_client_get_status_code(cliente) : 0;
-    esp_http_client_cleanup(cliente);
-    ESP_LOGI(TAG, "GET: %s, status %d, %u bytes", esp_err_to_name(erro), status,
-             static_cast<unsigned>(recebido.corpo.size()));
-    if (recebido.grandeDemais) return {};
-    return {status, std::move(recebido.corpo)};
+    int status = esp_http_client_get_status_code(cliente);
+    // Não registra endereço nem corpo: podem conter o token.
+    ESP_LOGD(TAG, "HTTP: %s, status %d, %u bytes", esp_err_to_name(erro), status,
+             static_cast<unsigned>(_recebido.corpo.size()));
+    if (erro != ESP_OK) {
+        // Num 401, a biblioteca devolve erro por não conhecer o tipo "Bearer",
+        // mas o status é válido e indica que o token venceu.
+        if (status != 401) status = 0;
+        fechar();
+    }
+    if (_recebido.grandeDemais) status = 0;
+    if (status <= 0) return {};
+    return {status, std::move(_recebido.corpo), _recebido.esperaS};
 }

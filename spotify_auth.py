@@ -4,17 +4,25 @@ Rode uma vez:
     python spotify_auth.py
 
 Abre o navegador, você autoriza, e os tokens ficam salvos em tokens.json.
+Para o gadget, use:
+    python spotify_auth.py --esp32
+
+Faz um login separado e grava os dados em firmware/src/secrets.h, sem mexer no
+tokens.json: o PC e o ESP32 não devem dividir o mesmo refresh token.
+
 Em máquina sem navegador (ex.: Orange Pi por SSH), use um túnel:
     ssh -L 8888:127.0.0.1:8888 usuario@orangepi
 e abra no seu PC a URL que o script imprimir.
 """
 import base64
 import hashlib
+import re
 import secrets
 import sys
 import time
 import webbrowser
 from http.server import BaseHTTPRequestHandler, HTTPServer
+from pathlib import Path
 from urllib.parse import parse_qs, urlencode, urlparse
 
 import requests
@@ -24,6 +32,7 @@ from spotify_client import save_tokens
 
 AUTHORIZE_URL = "https://accounts.spotify.com/authorize"
 TOKEN_URL = "https://accounts.spotify.com/api/token"
+SECRETS_H = Path(__file__).parent / "firmware" / "src" / "secrets.h"
 TIMEOUT_S = 300  # tempo máximo esperando você autorizar
 
 
@@ -72,7 +81,24 @@ def wait_for_callback() -> dict:
     return CallbackHandler.result
 
 
+def save_to_firmware(refresh_token: str) -> None:
+    """Grava Client ID e refresh token no secrets.h, preservando o resto (Wi-Fi)."""
+    example = SECRETS_H.with_name("secrets.exemplo.h")
+    source = SECRETS_H if SECRETS_H.exists() else example
+    text = source.read_text(encoding="utf-8")
+    for name, value in (
+        ("SPOTIFY_CLIENT_ID", config.CLIENT_ID),
+        ("SPOTIFY_REFRESH_TOKEN", refresh_token),
+    ):
+        line = f'#define {name} "{value}"'
+        text, found = re.subn(rf"^#define {name}\b.*$", lambda _: line, text, flags=re.M)
+        if not found:
+            text = f"{text.rstrip()}\n{line}\n"
+    SECRETS_H.write_text(text, encoding="utf-8")
+
+
 def main():
+    for_esp32 = "--esp32" in sys.argv[1:]
     if not config.CLIENT_ID:
         sys.exit("Defina a variável de ambiente SPOTIFY_CLIENT_ID (veja DOCUMENTACAO.md).")
 
@@ -116,6 +142,12 @@ def main():
     )
     if resp.status_code != 200:
         sys.exit(f"Falha ao trocar o code por tokens ({resp.status_code}): {resp.text}")
+
+    if for_esp32:
+        save_to_firmware(resp.json()["refresh_token"])
+        print(f"Pronto! Dados do Spotify gravados em {SECRETS_H}.")
+        print("Confira o Wi-Fi nesse arquivo e grave o firmware na placa.")
+        return
 
     save_tokens(resp.json())
     print(f"Pronto! Tokens salvos em {config.TOKEN_FILE.name}.")

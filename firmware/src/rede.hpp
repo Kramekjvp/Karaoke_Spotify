@@ -1,7 +1,7 @@
 #pragma once
 #include <string>
 
-#include "lrclib.hpp"
+#include "http.hpp"
 
 namespace rede {
 
@@ -17,7 +17,29 @@ void reconectar();
 // Motivo da última desconexão, pronto para mostrar na tela.
 std::string motivo();
 
-// GET por HTTPS, com verificação do certificado.
-RespostaHttp get(const std::string& url);
+struct Recebido {
+    std::string corpo;
+    int esperaS = 0;
+    bool grandeDemais = false;
+};
+
+// Conexão HTTPS, com verificação do certificado. Mantém a ligação aberta entre
+// pedidos ao mesmo servidor, o que evita refazer a negociação a cada consulta.
+class Conexao {
+public:
+    Conexao() = default;
+    ~Conexao();
+    Conexao(const Conexao&) = delete;
+    Conexao& operator=(const Conexao&) = delete;
+
+    RespostaHttp pedir(const PedidoHttp& pedido);
+    void fechar();
+
+private:
+    RespostaHttp tentar(const PedidoHttp& pedido);
+
+    void* _cliente = nullptr;
+    Recebido _recebido;
+};
 
 }  // namespace rede

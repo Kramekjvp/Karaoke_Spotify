@@ -114,22 +114,7 @@ std::string limparTitulo(const std::string& titulo) {
     return limpo.empty() ? titulo : limpo;
 }
 
-std::string codificarUrl(const std::string& texto) {
-    static const char HEX_DIGITOS[] = "0123456789ABCDEF";
-    std::string saida;
-    for (unsigned char c : texto) {
-        if (c < 0x80 && (std::isalnum(c) || c == '-' || c == '_' || c == '.' || c == '~')) {
-            saida += static_cast<char>(c);
-        } else {
-            saida += '%';
-            saida += HEX_DIGITOS[c >> 4];
-            saida += HEX_DIGITOS[c & 15];
-        }
-    }
-    return saida;
-}
-
-ResultadoBusca buscarLetra(const Musica& musica, const HttpGet& get) {
+ResultadoBusca buscarLetra(const Musica& musica, const Http& http) {
     std::vector<std::string> titulos{musica.titulo};
     const std::string limpo = limparTitulo(musica.titulo);
     if (limpo != musica.titulo) titulos.push_back(limpo);
@@ -144,7 +129,7 @@ ResultadoBusca buscarLetra(const Musica& musica, const HttpGet& get) {
             if (exata && musica.duracaoS > 0) {
                 url += "&duration=" + std::to_string(musica.duracaoS);
             }
-            const RespostaHttp r = get(url);
+            const RespostaHttp r = http({url});
             if (r.status == 404) continue;
             Candidato c;
             if (r.status != 200 || r.corpo.empty() || !interpretar(r.corpo, musica.duracaoS, c)) {

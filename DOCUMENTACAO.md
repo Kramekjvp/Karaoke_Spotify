@@ -2,7 +2,7 @@
 
 Gadget de mesa estilo karaokê: mostra numa tela de 3,5" a letra da música que está tocando no Spotify, sincronizada quando possível. Roda inteiro num ESP32-S3, sem Raspberry Pi nem servidor local.
 
-**Estado atual:** o protótipo em Python funciona no PC e serve de referência. O [firmware](firmware/README.md) está na etapa 2: conecta ao Wi-Fi e mostra a letra sincronizada de uma música fixa, ainda sem Spotify. Falta testá-lo na placa. O restante do que está descrito abaixo como firmware é o projeto dele.
+**Estado atual:** o protótipo em Python funciona no PC e serve de referência. O [firmware](firmware/README.md) está na etapa 3: mostra a letra da música que está tocando no Spotify, com o login feito pelo PC. Falta testá-lo na placa. O restante do que está descrito abaixo como firmware é o projeto dele.
 
 ## Visão geral
 
@@ -32,9 +32,9 @@ flowchart TD
 
 ### Tarefa de rede
 
-- Consulta `/v1/me/player/currently-playing`: a cada 3 s tocando, a cada 10 s parado e logo após o fim previsto da música.
+- Consulta `/v1/me/player/currently-playing`: a cada 3 s tocando ou no primeiro minuto de pausa, a cada 10 s depois disso, e logo após o fim previsto da música.
 - Em erro 429, espera o tempo indicado em `Retry-After`.
-- Quando a música muda, busca a letra completa no LRCLIB e a guarda em memória. Se a faixa mudar durante a busca, descarta o resultado.
+- Quando a música muda, busca a letra completa no LRCLIB e a guarda em memória. Ao terminar a busca, consulta o Spotify de novo na hora, pois a faixa pode ter mudado.
 - Renova o access token antes de expirar. Se vier um refresh token novo, ele substitui o antigo na NVS.
 
 ### Tarefa de tela
@@ -67,7 +67,7 @@ Além das transições do diagrama:
 
 - `Pausado` também vale para `SemSincronia` e `SemLetra`, voltando ao estado de origem.
 - Nada tocando leva a `Parado` a partir de qualquer estado de música.
-- Token recusado (`invalid_grant`) leva a `Login`; perder o Wi-Fi leva a `SemWifi`, exceto com a letra já na tela, que continua até o fim da música; outras falhas de rede levam a `Erro`, com nova tentativa automática.
+- Token recusado (`invalid_grant`) leva a `Login`; perder o Wi-Fi leva a `SemWifi`, e outras falhas levam a um estado de erro, com novas tentativas cada vez mais espaçadas. Nos dois casos, uma música em andamento continua na tela até o fim, pelo relógio local.
 
 ### Login
 
@@ -109,9 +109,9 @@ Problemas conhecidos, que o firmware não deve herdar:
 
 1. [ ] Tela: desenhar um texto fixo próprio, com acentos e quebra de linha (código pronto; falta testar na placa)
 2. [ ] Wi-Fi e LRCLIB: buscar e sincronizar uma música escolhida no código (código pronto; falta testar na placa)
-3. [ ] Spotify: música atual, com refresh token gravado à mão; guardar também o endereço da capa do álbum
+3. [ ] Spotify: música atual, com refresh token gravado à mão; guardar também o endereço da capa do álbum (código pronto; falta testar na placa)
 4. [ ] Login por QR code e portal de configuração do Wi-Fi
-5. [ ] Design: aparência das letras, fundo e capa do álbum quando não houver letra
+5. [ ] Design: aparência das letras, fundo liso no estilo do app do Spotify e capa do álbum quando não houver letra
 6. [ ] Bateria e caixa
 7. [ ] Criptografia da NVS
 

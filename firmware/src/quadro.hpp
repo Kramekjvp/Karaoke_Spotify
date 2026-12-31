@@ -15,11 +15,12 @@ struct Quadro {
     std::string atual;  // no estilo Karaoke, vazio = pausa instrumental (♪)
     std::string proxima;
     std::vector<std::string> linhas = {};  // só no estilo Texto
+    bool pausado = false;
 
     bool operator==(const Quadro& o) const {
         return estilo == o.estilo && titulo == o.titulo && artista == o.artista &&
                anterior == o.anterior && atual == o.atual && proxima == o.proxima &&
-               linhas == o.linhas;
+               linhas == o.linhas && pausado == o.pausado;
     }
     bool operator!=(const Quadro& o) const { return !(*this == o); }
 };
