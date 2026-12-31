@@ -1,0 +1,13 @@
+# Credenciais do Spotify: nunca versionar
+tokens.json
+.env
+secrets.h
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# PlatformIO
+.pio/

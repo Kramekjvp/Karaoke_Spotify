@@ -1,71 +1,117 @@
 # Arquitetura — Projeto Spotify Letras
 
-Display estilo karaokê: mostra no TFT a letra da música que está tocando no Spotify, sincronizada quando possível.
+Gadget de mesa estilo karaokê: mostra numa tela de 3,5" a letra da música que está tocando no Spotify, sincronizada quando possível. Roda inteiro num ESP32-S3, sem Raspberry Pi nem servidor local.
+
+**Estado atual:** o protótipo em Python funciona no PC e serve de referência. O firmware do ESP32 ainda não foi escrito; o que está descrito abaixo como firmware é o projeto dele.
 
 ## Visão geral
 
 ```mermaid
 flowchart TD
-    A[Spotify Web API] -->|OAuth + musica atual| C[Raspberry Pi]
-    B[Fontes de letra] -->|Vagalume/Musixmatch + fallback letras.com.br| C
-    C -->|HTTP local, JSON| D[ESP32]
-    D -->|SPI| E[Display TFT]
+    A[Spotify Web API] -->|HTTPS: música atual e progresso| C[ESP32-S3]
+    B[LRCLIB] -->|HTTPS: letra| C
+    C --> D[Tela 3,5 pol. integrada]
+    E[Celular] -->|login pelo QR code| F[Página HTTPS estática]
+    F -->|repassa o código temporário| C
 ```
 
-## Componentes
+## Decisões
 
-### 1. Raspberry Pi — backend Python
+| # | Ponto | Decisão | Motivo |
+| --- | --- | --- | --- |
+| 1 | Arquitetura | Só ESP32, direto no formato final | Elimina a segunda placa, a segunda fonte e o cartão SD |
+| 2 | Placa | ESP32-S3 com PSRAM e tela de 3,5" (480×320) integrada | Memória para HTTPS, letra e tela; sem jumpers |
+| 3 | Login | QR code + página HTTPS estática | O Spotify só aceita callback HTTPS ou loopback |
+| 4 | Token | NVS simples agora; avaliar criptografia no fim | Resiste a queda de energia e é fácil de depurar |
+| 5 | Título | Buscar o original; se falhar, o limpo (só palavras inteiras), conferindo a duração | Evita cortes como "Song - Olive Tree" → "Song" |
+| 6 | Letras | Só LRCLIB; sem sincronia, texto rolando com aviso | Scraping de HTML é frágil e pesado no ESP32 |
+| 7 | Consultas | Duas tarefas FreeRTOS, ritmo variável | A tela não trava e o limite da API é respeitado |
+| 8 | Tela | Máquina de estados | Evita mensagens presas, como "Buscando letra..." |
 
-- OAuth 2.0 com Spotify (Authorization Code + refresh token persistido em disco)
-- Polling periódico de `/me/player/currently-playing` (música atual + `progress_ms`)
-- Busca de letra:
-  - **Primária**: Vagalume/Musixmatch — linha a linha, com timestamp
-  - **Fallback**: scraping do letras.com.br (letra completa, sem timestamp) — já testado e funcionando, via `harmonauta-lyrics-api` adaptado
-- Calcula qual linha deveria estar na tela agora, com base no `progress_ms`
-- Serve um endpoint HTTP local simples (ex.: `GET /now` → `{"linha": "...", "timestamp_ms": ...}`) pro ESP32 consultar
+## Firmware
 
-### 2. ESP32 — firmware
+### Tarefa de rede
 
-- Conecta na mesma rede WiFi local do Raspberry Pi
-- Faz polling HTTP a cada \~500ms–1s no endpoint do Raspberry Pi
-- Renderiza o texto no TFT (biblioteca `TFT_eSPI`)
-- Não lida com TLS, OAuth nem parsing de HTML — só recebe texto pronto
+- Consulta `/v1/me/player/currently-playing`: a cada 3 s tocando, a cada 10 s parado e logo após o fim previsto da música.
+- Em erro 429, espera o tempo indicado em `Retry-After`.
+- Quando a música muda, busca a letra completa no LRCLIB e a guarda em memória. Se a faixa mudar durante a busca, descarta o resultado.
+- Renova o access token antes de expirar. Se vier um refresh token novo, ele substitui o antigo na NVS.
 
-### 3. Display TFT colorido
+### Tarefa de tela
 
-- Conectado ao ESP32 via SPI
-- Modo sincronizado: mostra a linha atual
-- Modo fallback (letra sem timestamp): texto corrido com scroll automático
+- Calcula a linha atual pelo relógio local, a partir do último `progress_ms` recebido. Não depende da rede para avançar.
+- Redesenha quando muda o estado, a música ou a linha.
+- Usa fonte própria com acentos (ç, ã, é...), pois as fontes padrão não os incluem.
 
-## Protocolo de comunicação Raspberry Pi ↔ ESP32
+### Estados da tela
 
-- **V1** (ponto de partida): HTTP polling simples — mais fácil de implementar e debugar
-- **V2** (se sobrar tempo): WebSocket ou MQTT, pra push em vez de polling — sincronismo mais fino
+```mermaid
+stateDiagram-v2
+    [*] --> SemWifi
+    SemWifi --> Login: conectou, sem token válido
+    SemWifi --> Parado: conectou, com token
+    Login --> Parado: autorizado
+    Parado --> Buscando: música nova
+    Buscando --> Letra: sincronizada
+    Buscando --> SemSincronia: só texto simples
+    Buscando --> SemLetra: não achou ou instrumental
+    Letra --> Pausado: pausou
+    Pausado --> Letra: voltou a tocar
+    Letra --> Buscando: música nova
+    SemSincronia --> Buscando: música nova
+    SemLetra --> Buscando: música nova
+    Letra --> Parado: nada tocando
+```
 
-## Decisões já tomadas
+Além das transições do diagrama:
 
-| Ponto | Decisão |
+- `Pausado` também vale para `SemSincronia` e `SemLetra`, voltando ao estado de origem.
+- Nada tocando leva a `Parado` a partir de qualquer estado de música.
+- Token recusado (`invalid_grant`) leva a `Login`; Wi-Fi perdido leva a `SemWifi`; outras falhas de rede levam a `Erro`, com nova tentativa automática.
+
+### Login
+
+1. O ESP32 gera o par PKCE e o `state`, e mostra o QR code com o endereço de autorização.
+2. O celular, na mesma rede Wi-Fi, autoriza no Spotify, que redireciona para a página HTTPS estática.
+3. A página repassa `code` e `state` ao endereço local do ESP32 (que vai embutido no `state`). Ela deve aceitar só endereços de rede privada, para não servir de redirecionador aberto.
+4. O ESP32 confere o `state` e troca o código pelos tokens. O `code_verifier` nunca sai do aparelho, então o código sozinho não serve a terceiros.
+
+O refresh token [vence 6 meses após a autorização](https://developer.spotify.com/blog/2026-06-18-refresh-token-expiration), e renovar o access token não estende o prazo. O estado `Login` faz parte do uso normal.
+
+## Protótipo em Python
+
+| Arquivo | Papel |
 | --- | --- |
-| Microcontrolador | ESP32 |
-| Display | TFT colorido |
-| Arquitetura | Dividida — Raspberry Pi (backend) + ESP32 (display) |
-| Fonte de letra sincronizada | Vagalume/Musixmatch |
-| Fonte de letra fallback | letras.com.br, via `harmonauta-lyrics-api` adaptado (PR em andamento) |
-| Protocolo local | HTTP polling (v1) |
+| `spotify_auth.py` | Login pelo PC (PKCE) |
+| `spotify_client.py` | Tokens e música atual |
+| `lyrics.py` | Busca no LRCLIB, leitura de LRC e fallback |
+| `letras_scraper.py` | Scraping do letras.com.br; **não será levado ao firmware** |
+| `server.py` | Endpoint `/now` e simulador da tela em `http://localhost:5000` |
+| `karaoke_demo.py` | Demonstração no terminal |
 
-## Plano de desenvolvimento sugerido
+Para rodar: `pip install -r requirements.txt`, `python spotify_auth.py` (uma vez) e `python server.py`.
 
-1. **Backend base** — registrar app no Spotify Developer Dashboard, implementar OAuth + polling de currently-playing, testar via terminal
-2. **Letra** — integrar Vagalume/Musixmatch + fallback letras.com.br, expor o endpoint local `/now`
-3. **Firmware ESP32** — WiFi + requisição HTTP + parsing do JSON simples
-4. **Display** — renderizar texto no TFT, ajustar sincronismo/scroll
-5. **Integração e testes** — rodar o sistema completo, testar com músicas variadas (com e sem letra sincronizada)
+Problemas conhecidos, que o firmware não deve herdar:
 
-## Pontos em aberto
+- `line_id` não muda quando a busca termina sem resultado, e o simulador fica em "Buscando letra...".
+- `clean_title` casa trechos dentro de palavras ("live" em "Olive").
+- A espera após o erro 429 ignora `Retry-After`.
+- A busca da letra bloqueia a consulta ao Spotify.
+- `tokens.json` é sobrescrito direto e pode se corromper numa queda de energia.
+- `harmonauta-lyrics-api` é um submódulo sem `.gitmodules`; nada depende dele.
 
-- [ ] Registrar app no Spotify Developer Dashboard (client ID/secret)
-- [ ] Confirmar acesso à API do Vagalume (token) ou viabilidade do endpoint interno Spotify+Musixmatch
-- [ ] Escrever o servidor HTTP local no Raspberry Pi
-- [ ] Escrever o firmware do ESP32
-- [ ] Abrir o PR no `harmonauta-lyrics-api`
-- [ ] Definir layout do texto no TFT (tamanho de fonte, quebra de linha, scroll)
+## Plano de desenvolvimento
+
+1. [ ] Tela: desenhar um texto fixo próprio, com acentos e quebra de linha
+2. [ ] Wi-Fi e LRCLIB: buscar e sincronizar uma música escolhida no código
+3. [ ] Spotify: música atual, com refresh token gravado à mão
+4. [ ] Login por QR code e portal de configuração do Wi-Fi
+5. [ ] Bateria e caixa
+6. [ ] Criptografia da NVS
+
+## Restrições externas
+
+- **Spotify, acesso:** o nível [Personal](https://developer.spotify.com/personal/documentation/web-api/concepts/access-tiers) (antigo modo de desenvolvimento) é para uso pessoal e não comercial, com até 5 usuários além do dono do app. O dono [precisa ter conta Premium](https://developer.spotify.com/blog/2026-02-06-update-on-developer-access-and-platform-security).
+- **Spotify, letras:** a [política](https://developer.spotify.com/policy) proíbe integrar o conteúdo com letras de outro serviço, e as [orientações de conformidade](https://developer.spotify.com/policy/complying/) citam a sincronização com letras. Os novos termos [valem para apps existentes a partir de 7 de janeiro de 2027](https://developer.spotify.com/blog/2026-12-08-updates-to-spotify-for-developers).
+- **Letras:** são obras protegidas por direito autoral. O repositório não deve incluir letras, nem como exemplo.
+- **Wi-Fi:** o ESP32-S3 só usa redes de 2,4 GHz.
