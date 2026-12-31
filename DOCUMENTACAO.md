@@ -109,14 +109,16 @@ Problemas conhecidos, que o firmware não deve herdar:
 
 1. [ ] Tela: desenhar um texto fixo próprio, com acentos e quebra de linha (código pronto; falta testar na placa)
 2. [ ] Wi-Fi e LRCLIB: buscar e sincronizar uma música escolhida no código (código pronto; falta testar na placa)
-3. [ ] Spotify: música atual, com refresh token gravado à mão
+3. [ ] Spotify: música atual, com refresh token gravado à mão; guardar também o endereço da capa do álbum
 4. [ ] Login por QR code e portal de configuração do Wi-Fi
-5. [ ] Bateria e caixa
-6. [ ] Criptografia da NVS
+5. [ ] Design: aparência das letras, fundo e capa do álbum quando não houver letra
+6. [ ] Bateria e caixa
+7. [ ] Criptografia da NVS
 
 ## Restrições externas
 
 - **Spotify, acesso:** o nível [Personal](https://developer.spotify.com/personal/documentation/web-api/concepts/access-tiers) (antigo modo de desenvolvimento) é para uso pessoal e não comercial, com até 5 usuários além do dono do app. O dono [precisa ter conta Premium](https://developer.spotify.com/blog/2026-02-06-update-on-developer-access-and-platform-security).
 - **Spotify, letras:** a [política](https://developer.spotify.com/policy) proíbe integrar o conteúdo com letras de outro serviço, e as [orientações de conformidade](https://developer.spotify.com/policy/complying/) citam a sincronização com letras. Os novos termos [valem para apps existentes a partir de 7 de janeiro de 2027](https://developer.spotify.com/blog/2026-12-08-updates-to-spotify-for-developers).
 - **Letras:** são obras protegidas por direito autoral. O repositório não deve incluir letras, nem como exemplo.
+- **Spotify, capa do álbum:** as [diretrizes de design](https://developer.spotify.com/documentation/design) pedem a capa inteira, sem corte, desfoque nem texto por cima, e acompanhada do logo do Spotify e de um link para a música.
 - **Wi-Fi:** o ESP32-S3 só usa redes de 2,4 GHz.
