@@ -1,11 +1,8 @@
 #pragma once
-#include "lrclib.hpp"
 
-#if __has_include("secrets.h")
-#include "secrets.h"
-#else
-#error "Copie src/secrets.exemplo.h para src/secrets.h e preencha o Wi-Fi."
-#endif
+// Página que recebe o retorno do Spotify e o repassa ao aparelho (docs/index.html).
+// Precisa estar cadastrada, idêntica, nas Redirect URIs do app no Spotify.
+constexpr const char* PAGINA_LOGIN = "https://kramekjvp.github.io/Karaoke_Spotify/";
 
-// Música fixa da etapa 2. Na etapa 3, ela passa a vir do Spotify.
-inline const Musica MUSICA{"Tempo Perdido", "Legião Urbana", 302};
+// Ajuste fino da sincronia, em ms: positivo adianta a letra, negativo atrasa.
+constexpr int AJUSTE_MS = 0;

@@ -5,10 +5,10 @@
 
 #include "../src/lrclib.hpp"
 
-static RespostaHttp curl(const std::string& url) {
+static RespostaHttp curl(const PedidoHttp& pedido) {
     // O endereço vem de codificarUrl: não contém aspas nem outros caracteres do shell.
     const std::string comando =
-        "curl -sS -m 20 -A LetrasESP32/0.2 -w '%{http_code}' '" + url + "'";
+        "curl -sS -m 20 -A LetrasESP32/0.2 -w '%{http_code}' '" + pedido.url + "'";
     FILE* p = popen(comando.c_str(), "r");
     if (!p) return {};
     std::string s;

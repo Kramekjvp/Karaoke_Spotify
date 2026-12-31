@@ -6,36 +6,61 @@ namespace {
 constexpr int LINHAS_DE_TEXTO = 7;
 }
 
-Quadro montarQuadro(const Estado& e, int64_t agoraMs) {
+int64_t Estado::posicaoMs(int64_t agoraMs) const {
+    int64_t ms = faixa.progressoMs;
+    if (faixa.tocando) ms += agoraMs - lidoEmMs;
+    return faixa.duracaoMs > 0 ? std::min(ms, faixa.duracaoMs) : ms;
+}
+
+Quadro montarQuadro(const Estado& e, int64_t agoraMs, int ajusteMs) {
     Quadro q;
     q.estilo = Quadro::Aviso;
-    if (e.fase == Fase::SemWifi) {
+    q.proxima = e.detalhe;
+    if (e.fase == Fase::Portal) {
+        q.estilo = Quadro::Qr;
+        q.titulo = "Configurar o aparelho";
+        // Nome e senha são gerados só com letras e números; não precisam de escape.
+        q.qr = "WIFI:T:WPA;S:" + e.redePonto + ";P:" + e.senhaPonto + ";;";
+        q.linhas = {"1. Leia o código para entrar na rede " + e.redePonto,
+                    "Senha: " + e.senhaPonto, "2. Acesse 192.168.4.1"};
+        return q;
+    }
+    if (e.fase == Fase::Login && !e.endereco.empty()) {
+        q.estilo = Quadro::Qr;
+        q.titulo = "Entre no Spotify";
+        q.qr = "http://" + e.endereco + "/";
+        q.linhas = {"1. Use o mesmo Wi-Fi no celular", "2. Leia o código e autorize",
+                    "Ou acesse " + e.endereco};
+        return q;
+    }
+    if (!e.comMusica()) {
         q.titulo = "Letras";
-        q.atual = "Conectando ao Wi-Fi...";
-        q.proxima = e.detalhe;
+        switch (e.fase) {
+            case Fase::SemWifi: q.atual = "Conectando ao Wi-Fi..."; break;
+            case Fase::Login: q.atual = "Entre no Spotify"; break;
+            case Fase::Parado: q.atual = "Nada tocando"; break;
+            default: q.atual = "Sem acesso ao Spotify"; break;
+        }
         return q;
     }
 
-    q.titulo = e.musica.titulo;
-    q.artista = e.musica.artista;
-    switch (e.fase) {
-        case Fase::Buscando: q.atual = "Buscando letra..."; return q;
-        case Fase::Instrumental: q.atual = "Instrumental"; return q;
-        case Fase::SemLetra: q.atual = "Letra não encontrada"; return q;
-        case Fase::Erro:
-            q.atual = "Falha ao buscar a letra";
-            q.proxima = e.detalhe;
-            return q;
-        default: break;
-    }
-    if (!e.letra || e.letra->versos.empty()) {
-        q.atual = "Letra não encontrada";
+    q.titulo = e.faixa.titulo;
+    q.artista = e.faixa.artistas;
+    q.pausado = !e.faixa.tocando;
+    const bool temVersos = e.letra && !e.letra->versos.empty();
+    if (e.fase != Fase::ComLetra || !temVersos) {
+        switch (e.fase) {
+            case Fase::Buscando: q.atual = "Buscando letra..."; break;
+            case Fase::Instrumental: q.atual = "Instrumental"; break;
+            case Fase::ErroLetra: q.atual = "Falha ao buscar a letra"; break;
+            default: q.atual = "Letra não encontrada"; break;
+        }
         return q;
     }
 
     const auto& versos = e.letra->versos;
     const int total = static_cast<int>(versos.size());
-    const int i = e.letra->indiceEm(agoraMs - e.inicioMs);
+    const int i = e.letra->indiceEm(e.posicaoMs(agoraMs) + ajusteMs);
     if (!e.letra->sincronizada) {
         q.estilo = Quadro::Texto;
         q.proxima = "sem sincronia";

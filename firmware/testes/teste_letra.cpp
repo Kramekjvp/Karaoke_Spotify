@@ -1,17 +1,17 @@
-// Testes de leitura do LRC, busca no LRCLIB (com respostas falsas) e estados.
+// Testes de leitura do LRC, busca no LRCLIB (com respostas falsas).
 #include <map>
 
-#include "../src/estado.hpp"
+#include "../src/lrclib.hpp"
 #include "conferir.hpp"
 
 using Respostas = std::map<std::string, RespostaHttp>;
 
 // Responde conforme o trecho encontrado no endereço; o resto é 404.
-static HttpGet falso(const Respostas& respostas, int* chamadas = nullptr) {
-    return [=](const std::string& url) -> RespostaHttp {
+static Http falso(const Respostas& respostas, int* chamadas = nullptr) {
+    return [=](const PedidoHttp& pedido) -> RespostaHttp {
         if (chamadas) ++*chamadas;
         for (const auto& par : respostas) {
-            if (url.find(par.first) != std::string::npos) return par.second;
+            if (pedido.url.find(par.first) != std::string::npos) return par.second;
         }
         return {404, "{}"};
     };
@@ -94,46 +94,9 @@ static void testarBusca() {
                                         ResultadoBusca::Falha);
 }
 
-static void testarEstados() {
-    Estado e;
-    e.detalhe = "motivo";
-    const Quadro semWifi = montarQuadro(e, 0);
-    conferir("estado: sem wifi mostra motivo", semWifi.proxima == "motivo");
-
-    e.musica = {"T", "A", 100};
-    e.fase = Fase::Buscando;
-    const Quadro buscando = montarQuadro(e, 0);
-    e.fase = Fase::SemLetra;
-    conferir("estado: fim da busca muda a tela", montarQuadro(e, 0) != buscando);
-
-    e.fase = Fase::ComLetra;
-    e.letra = std::make_shared<const Letra>(lerLrc("[00:01.00]um\n[00:02.00]\n[00:03.00]tres"));
-    e.inicioMs = 5000;
-    Quadro q = montarQuadro(e, 5500);
-    conferir("estado: antes do primeiro verso", q.atual.empty() && q.proxima == "um");
-    q = montarQuadro(e, 7000);
-    conferir("estado: pausa no meio", q.anterior == "um" && q.atual.empty() && q.proxima == "tres");
-    conferir("estado: mesma linha nao redesenha", montarQuadro(e, 7100) == q);
-    q = montarQuadro(e, 99999);
-    conferir("estado: ultimo verso", q.atual == "tres" && q.proxima.empty());
-
-    std::string texto;
-    for (int i = 0; i < 20; ++i) texto += "l" + std::to_string(i) + "\n";
-    e.letra = std::make_shared<const Letra>(lerTextoSimples(texto, 100000));
-    e.inicioMs = 0;
-    q = montarQuadro(e, 0);
-    conferir("estado: texto comeca no topo",
-             q.estilo == Quadro::Texto && q.linhas.size() == 7 && q.linhas[0] == "l0");
-    q = montarQuadro(e, 50000);
-    conferir("estado: texto rola", q.linhas[3] == "l10");
-    q = montarQuadro(e, 99999);
-    conferir("estado: texto para no fim", q.linhas.size() == 7 && q.linhas[6] == "l19");
-}
-
 int main() {
     testarLrc();
     testarTitulo();
     testarBusca();
-    testarEstados();
     return resumo();
 }

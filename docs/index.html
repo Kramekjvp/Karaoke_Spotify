@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>Letras: login</title>
+<style>
+  body { font: 18px/1.5 system-ui, sans-serif; background: #121212; color: #eee; max-width: 30em; margin: 3em auto; padding: 0 1.2em; }
+  a { color: #1ed760; }
+</style>
+</head>
+<body>
+<h1>Letras</h1>
+<p id="mensagem">Esta página conclui o login do aparelho no Spotify. Comece lendo o QR code que ele mostra.</p>
+<p id="alternativa" hidden>Se nada acontecer, confira se o celular está no mesmo Wi-Fi do aparelho e <a id="link">toque aqui</a>.</p>
+<script>
+// O Spotify volta para cá com ?code=...&state=<ip do aparelho>~<valor aleatório>.
+// Nada é guardado nem enviado a terceiros: só repassa o código ao aparelho.
+// Vai no fragmento (#), que não aparece em registros de servidores.
+(function () {
+  const p = new URLSearchParams(location.search);
+  const state = p.get("state") || "";
+  if (!state) return;
+  history.replaceState(null, "", location.pathname);
+
+  const m = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})~[A-Za-z0-9_-]{16,64}$/.exec(state);
+  const o = m ? m.slice(1).map(Number) : [];
+  // Só redes privadas, para a página não servir de redirecionador aberto.
+  const privado = m && o.every((n) => n <= 255) &&
+    (o[0] === 10 || (o[0] === 192 && o[1] === 168) || (o[0] === 172 && o[1] >= 16 && o[1] <= 31));
+  const mensagem = document.getElementById("mensagem");
+  if (!privado) {
+    mensagem.textContent = "Endereço do aparelho inválido. Leia o QR code de novo.";
+    return;
+  }
+  const dados = new URLSearchParams({ state });
+  for (const nome of ["code", "error"]) if (p.get(nome)) dados.set(nome, p.get(nome));
+  const destino = "http://" + o.join(".") + "/callback#" + dados;
+  mensagem.textContent = "Enviando ao aparelho...";
+  document.getElementById("link").href = destino;
+  document.getElementById("alternativa").hidden = false;
+  location.replace(destino);
+})();
+</script>
+</body>
+</html>

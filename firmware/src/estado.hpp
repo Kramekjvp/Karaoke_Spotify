@@ -1,21 +1,40 @@
 #pragma once
 #include <memory>
 
-#include "lrclib.hpp"
+#include "letra.hpp"
 #include "quadro.hpp"
+#include "spotify.hpp"
 
-// Máquina de estados do aparelho. Os estados do Spotify (login, parado e
-// pausado) entram na etapa 3.
-enum class Fase { SemWifi, Buscando, ComLetra, Instrumental, SemLetra, Erro };
+// Máquina de estados do aparelho.
+enum class Fase {
+    SemWifi,
+    Portal,       // configuração do Wi-Fi pelo celular
+    Login,        // falta autorizar no Spotify
+    Parado,       // nada tocando
+    Buscando,     // música nova, letra a caminho
+    ComLetra,     // sincronizada ou não
+    Instrumental,
+    SemLetra,
+    ErroLetra,    // LRCLIB falhou; haverá nova tentativa
+    ErroSpotify
+};
 
 struct Estado {
     Fase fase = Fase::SemWifi;
-    std::string detalhe;  // motivo de SemWifi ou Erro
-    Musica musica;
+    std::string detalhe;  // explicação extra dos avisos
+    std::string endereco;  // em Login: o IP do aparelho
+    std::string redePonto, senhaPonto;  // em Portal
+    Faixa faixa;
+    int64_t lidoEmMs = 0;  // relógio local quando `faixa.progressoMs` foi lido
     std::shared_ptr<const Letra> letra;  // só em ComLetra
-    int64_t inicioMs = 0;                // relógio local no começo da música
+
+    // As fases que têm uma música na tela.
+    bool comMusica() const { return fase >= Fase::Buscando && fase <= Fase::ErroLetra; }
+    // Posição na música, estimada pelo relógio local entre uma consulta e outra.
+    int64_t posicaoMs(int64_t agoraMs) const;
 };
 
 // Decide o que mostrar no instante dado. A tela redesenha quando o resultado
 // muda, então nenhuma troca de estado passa despercebida.
-Quadro montarQuadro(const Estado& e, int64_t agoraMs);
+// `ajusteMs` positivo adianta a letra; negativo atrasa.
+Quadro montarQuadro(const Estado& e, int64_t agoraMs, int ajusteMs = 0);

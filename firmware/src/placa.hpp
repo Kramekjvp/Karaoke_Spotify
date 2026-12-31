@@ -12,6 +12,7 @@ constexpr int LCD_DC = 3;
 constexpr int LCD_BL = 6;
 constexpr int I2C_SDA = 8;
 constexpr int I2C_SCL = 7;
+constexpr int BOTAO_BOOT = 0;  // em nível baixo quando apertado
 }  // namespace pinos
 
 class Placa : public lgfx::LGFX_Device {
