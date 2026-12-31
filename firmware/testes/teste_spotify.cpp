@@ -1,4 +1,5 @@
 // Testes do cliente do Spotify, do controlador e das telas, com rede e relógio falsos.
+#include <array>
 #include <deque>
 
 #include "../src/controlador.hpp"
@@ -128,7 +129,10 @@ struct Bancada {
                          return letra;
                      },
                      [this] { return agora; },
-                     [this](const Estado& e) { publicados.push_back(e); }}};
+                     [this](const Estado& e) { publicados.push_back(e); },
+                     [this](const std::string&) { ++capas; return capa; }}};
+    int capas = 0;
+    std::shared_ptr<const Capa> capa;
 
     void tocar(const std::string& id, int64_t progresso, bool tocando = true) {
         consulta = {};
@@ -230,6 +234,57 @@ static void testarControlador() {
              b.ultimo().fase == Fase::SemWifi && b.ultimo().detalhe == "motivo");
 }
 
+static void testarCapa() {
+    Bancada b;
+    const auto tocar = [&](const char* id, const char* url) {
+        b.tocar(id, 0);
+        b.consulta.faixa.capaUrl = url;
+        return b.ctl.passo();
+    };
+    tocar("a", "u1");
+    conferir("capa: a letra vem antes", b.buscas == 1 && b.capas == 0);
+    conferir("capa: falha nao insiste sem parar",
+             tocar("a", "u1") == 3000 && tocar("a", "u1") && tocar("a", "u1") &&
+                 tocar("a", "u1") && b.capas == 3);
+    b.capa = std::make_shared<const Capa>(Capa{0x123456, {}});
+    tocar("b", "u1");
+    tocar("b", "u1");
+    conferir("capa: chega e muda o fundo", b.capas == 4 && montarQuadro(b.ultimo(), 0).cor == 0x123456);
+    tocar("c", "u1");
+    tocar("c", "u1");
+    conferir("capa: mesmo album reaproveita", b.capas == 4 && b.ultimo().capa);
+    tocar("d", "u2");
+    conferir("capa: outro album limpa a antiga", !b.ultimo().capa);
+
+    // Cores: a dominante, escura o bastante para o texto branco.
+    const auto pintar = [](std::initializer_list<std::array<int, 4>> partes) {
+        std::vector<uint8_t> rgb;
+        for (const auto& p : partes)
+            for (int i = 0; i < p[0]; ++i)
+                for (int k = 1; k < 4; ++k) rgb.push_back(static_cast<uint8_t>(p[k]));
+        return corDoFundo(rgb.data(), rgb.size() / 3);
+    };
+    const auto r = [](uint32_t c) { return int(c >> 16); };
+    const auto g = [](uint32_t c) { return int(c >> 8 & 255); };
+    const auto a = [](uint32_t c) { return int(c & 255); };
+    const uint32_t azul = pintar({{70, 40, 120, 220}, {20, 250, 200, 40}, {10, 0, 0, 0}});
+    conferir("cor: dominante", a(azul) > g(azul) && g(azul) > r(azul));
+    bool legivel = true;
+    for (uint32_t c : {azul, pintar({{9, 255, 255, 0}}), pintar({{9, 0, 255, 255}}),
+                       pintar({{9, 255, 255, 255}}), pintar({{9, 255, 0, 0}})}) {
+        legivel &= contrasteComBranco(c) >= 6.0f;
+    }
+    conferir("cor: branco sempre legivel", legivel);
+    const uint32_t cinza = pintar({{90, 200, 200, 200}, {10, 30, 30, 30}});
+    conferir("cor: capa em preto e branco fica neutra", r(cinza) == g(cinza) && g(cinza) == a(cinza));
+    conferir("cor: capa preta", contrasteComBranco(pintar({{9, 0, 0, 0}})) > 6);
+    conferir("cor: sem pixels", corDoFundo(nullptr, 0) == COR_PADRAO);
+
+    const uint8_t quatro[] = {0, 0, 0, 255, 255, 255, 255, 255, 255, 0, 0, 0};
+    const auto um = reduzirImagem(quatro, 2, 2, 1);
+    conferir("capa: reduz pela media", um.size() == 1 && (um[0] >> 11) == 16);
+}
+
 static void testarTelas() {
     Estado e;
     e.faixa.titulo = "T";
@@ -251,6 +306,11 @@ static void testarTelas() {
     q = montarQuadro(e, 7000);
     conferir("tela: silencio", q.anterior == "um" && q.atual.empty() && q.proxima == "tres");
     conferir("tela: mesma linha nao redesenha", montarQuadro(e, 7100) == q);
+    Quadro depois = montarQuadro(e, 8100);
+    conferir("tela: verso seguinte desliza", q.avancaPara(depois) && !depois.avancaPara(q) && !q.avancaPara(q));
+    depois = q;
+    depois.posicaoS += 1;
+    conferir("tela: segundo muda so o rodape", depois != q && depois.mesmoSemRodape(q));
     e.faixa.tocando = false;
     conferir("tela: pausa redesenha", montarQuadro(e, 5000) != q && montarQuadro(e, 5000).pausado);
 
@@ -271,6 +331,7 @@ int main() {
     testarSpotify();
     testarEntrar();
     testarControlador();
+    testarCapa();
     testarTelas();
     return resumo();
 }

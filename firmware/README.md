@@ -1,4 +1,4 @@
-# Firmware — etapa 4
+# Firmware — etapa 5
 
 Na Waveshare ESP32-S3-Touch-LCD-3.5, mostra a letra da música que está tocando no Spotify, com letras do [LRCLIB](https://lrclib.net). Acompanha pausa, avanço e troca de faixa.
 
@@ -33,7 +33,9 @@ Se o celular não alcançar o aparelho no passo 2, confira se os dois estão na 
 ## O que conferir na tela
 
 - Texto na horizontal e sem espelhamento. Se estiver de cabeça para baixo, troque `setRotation(1)` por `3` em `src/placa.cpp`.
-- Fundo preto e linha atual verde. Fundo branco indica `cfg.invert` trocado; verde certo com vermelho e azul trocados indica `cfg.rgb_order`.
+- Fundo na cor da capa e texto branco. Texto escuro sobre fundo claro indica `cfg.invert` trocado; vermelho no lugar de azul indica `cfg.rgb_order`.
+- Ao mudar de verso, o texto sobe sem trancos. Se ficar ruim, `DESLIZAR_MS = 0` em `src/main.cpp` faz a troca direta.
+- Numa música sem letra, a capa inteira, com título e artista ao lado.
 - Acentos legíveis, frase longa em várias linhas e troca de linha sem piscar.
 - Mensagens em ordem: "Conectando ao Wi-Fi...", "Buscando letra..." e a letra; com o Spotify parado, "Nada tocando". Com senha errada ou rede inexistente, o motivo aparece embaixo e, após 1 minuto, o portal reabre.
 - Pausar mostra o símbolo de pausa e congela a letra; trocar de faixa troca a letra. Cada um leva até 3 s, ou 10 s se estava parado há mais de um minuto.
@@ -41,7 +43,7 @@ Se o celular não alcançar o aparelho no passo 2, confira se os dois estão na 
 
 ## Testar sem a placa
 
-Precisa de CMake, um compilador C++ e cópias da [LovyanGFX](https://github.com/lovyan03/LovyanGFX) e da [ArduinoJson](https://github.com/bblanchon/ArduinoJson). O simulador usa o mesmo código de desenho e gera um PNG por tela.
+Precisa de CMake, um compilador C++ e cópias da [LovyanGFX](https://github.com/lovyan03/LovyanGFX) e da [ArduinoJson](https://github.com/bblanchon/ArduinoJson). O simulador usa o mesmo código de desenho e gera um PNG por tela; passe um JPEG para ver a tela da capa (`./build/simulador capa.jpg`).
 
 ```bash
 cmake -B build -DLOVYANGFX=/caminho/LovyanGFX -DARDUINOJSON=/caminho/ArduinoJson && cmake --build build
@@ -62,7 +64,8 @@ Para testar a busca real de uma música pelo PC (usa o `curl`):
 | Arquivo | Papel |
 | --- | --- |
 | `src/placa.*` | Pinos, reset pelo expansor TCA9554, display e luz de fundo |
-| `src/tela.*` | Layout e desenho de um quadro |
+| `src/tela.*`, `src/logo.hpp` | Layout e desenho de um quadro; ícone do Spotify |
+| `src/capa.*`, `src/abrir_capa.*` | Cor do fundo e redução da capa; leitura do JPEG |
 | `src/texto.*` | Quebra de linha em UTF-8, independente da tela |
 | `src/main.cpp` | Tarefas de rede e de tela, botão BOOT |
 | `src/config.hpp` | Endereço da página de login e ajuste de sincronia |

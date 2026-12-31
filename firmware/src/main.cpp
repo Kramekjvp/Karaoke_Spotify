@@ -10,6 +10,7 @@
 
 #include <mutex>
 
+#include "abrir_capa.hpp"
 #include "cofre.hpp"
 #include "config.hpp"
 #include "controlador.hpp"
@@ -24,7 +25,10 @@ static const char* TAG = "letras";
 
 static Placa placa;
 static LGFX_Sprite quadroMemoria(&placa);  // evita piscar: desenha fora da tela
+static LGFX_Sprite faixa(&placa);          // o verso que sai e, abaixo, o que entra
 static bool usaSprite = false;
+static bool usaFaixa = false;
+constexpr int DESLIZAR_MS = 300;
 
 // Escrito pela tarefa de rede e lido pela de tela, sempre com a trava.
 static std::mutex trava;
@@ -146,6 +150,10 @@ static void tarefaRede(void*) {
         },
         agoraMs,
         publicar,
+        [](const std::string& url) {
+            const RespostaHttp r = rede::Conexao().pedir({url});
+            return r.status == 200 ? abrirCapa(r.corpo) : nullptr;
+        },
     });
 
     constexpr int TENTAR_S = 60;  // sem nunca conectar, abre o portal
@@ -201,13 +209,36 @@ static void prepararBotao() {
 }
 
 // ---------------------------------------------------------- tarefa de tela ----
-static void mostrar(const Quadro& q) {
-    if (usaSprite) {
-        desenharQuadro(quadroMemoria, q);
-        quadroMemoria.pushSprite(0, 0);
-    } else {
-        desenharQuadro(placa, q);
+// Sobe o verso que estava na tela enquanto o novo entra por baixo. Só a área
+// dos versos é enviada; o rodapé fica parado.
+static void deslizarPara(const Quadro& q) {
+    quadroMemoria.pushSprite(&faixa, 0, 0);
+    desenharVersos(faixa, q, ALTURA_VERSOS);
+    placa.setClipRect(0, 0, placa.width(), ALTURA_VERSOS);
+    const int64_t inicio = agoraMs();
+    for (int64_t t; (t = agoraMs() - inicio) < DESLIZAR_MS;) {
+        const float falta = 1.0f - static_cast<float>(t) / DESLIZAR_MS;
+        faixa.pushSprite(0, -static_cast<int>(ALTURA_VERSOS * (1.0f - falta * falta * falta)));
+        esperar(1);
     }
+    placa.clearClipRect();
+}
+
+static void mostrar(const Quadro& antigo, const Quadro& q) {
+    if (!usaSprite) {
+        desenharQuadro(placa, q);
+        return;
+    }
+    if (q.duracaoS > 0 && antigo.mesmoSemRodape(q)) {  // passou um segundo ou pausou
+        desenharRodape(quadroMemoria, q);
+        placa.setClipRect(0, ALTURA_VERSOS, placa.width(), placa.height() - ALTURA_VERSOS);
+        quadroMemoria.pushSprite(0, 0);
+        placa.clearClipRect();
+        return;
+    }
+    if (usaFaixa && antigo.avancaPara(q)) deslizarPara(q);
+    desenharQuadro(quadroMemoria, q);
+    quadroMemoria.pushSprite(0, 0);
 }
 
 void setup() {
@@ -216,6 +247,9 @@ void setup() {
     quadroMemoria.setColorDepth(16);
     usaSprite = quadroMemoria.createSprite(placa.width(), placa.height()) != nullptr;
     if (!usaSprite) ESP_LOGW(TAG, "Sem PSRAM para o quadro; desenhando direto na tela");
+    faixa.setPsram(true);
+    faixa.setColorDepth(16);
+    usaFaixa = usaSprite && faixa.createSprite(placa.width(), 2 * ALTURA_VERSOS) != nullptr;
     prepararBotao();
     // Rede no núcleo 0, junto do Wi-Fi; a tela segue no núcleo 1. O TLS pede pilha grande.
     if (xTaskCreatePinnedToCore(tarefaRede, "rede", 12 * 1024, nullptr, 1, nullptr, 0) != pdPASS) {
@@ -231,15 +265,16 @@ void loop() {
         std::lock_guard<std::mutex> l(trava);
         copia = estado;
     }
-    Quadro q = montarQuadro(copia, agoraMs(), AJUSTE_MS);
+    // Meia transição de antecedência: o verso chega ao lugar na hora de cantar.
+    Quadro q = montarQuadro(copia, agoraMs(), AJUSTE_MS + DESLIZAR_MS / 2);
     if (verificarBotao()) {
-        q = {};
+        q = Quadro{};
         q.estilo = Quadro::Aviso;
         q.titulo = "Letras";
         q.atual = "Solte o botão para configurar";
     }
     if (primeira || q != naTela) {
-        mostrar(q);
+        mostrar(naTela, q);
         naTela = std::move(q);
         primeira = false;
     }

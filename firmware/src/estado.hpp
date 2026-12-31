@@ -27,6 +27,7 @@ struct Estado {
     Faixa faixa;
     int64_t lidoEmMs = 0;  // relógio local quando `faixa.progressoMs` foi lido
     std::shared_ptr<const Letra> letra;  // só em ComLetra
+    std::shared_ptr<const Capa> capa;    // vazia até terminar de baixar
 
     // As fases que têm uma música na tela.
     bool comMusica() const { return fase >= Fase::Buscando && fase <= Fase::ErroLetra; }
