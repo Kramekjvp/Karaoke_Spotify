@@ -4,22 +4,26 @@ O projeto usa uma única placa, com ESP32-S3, tela e carregador integrados. Saí
 
 ## 1. Placa principal
 
-**Decisão:** ☑ ESP32-S3 com PSRAM e tela de 3,5" integrada. ☐ Modelo exato, a escolher.
+**Decisão:** ☑ [Waveshare ESP32-S3-Touch-LCD-3.5](https://www.waveshare.com/esp32-s3-touch-lcd-3.5.htm) (sem o sufixo B)
 
-| Requisito | Por quê |
+| Característica | Valor |
 | --- | --- |
-| ESP32-S3 com PSRAM | Um quadro de 480×320 em 16 bits ocupa cerca de 300 KB, além de HTTPS e letra |
-| Tela 480×320 com driver documentado | O driver define a biblioteca e a configuração do firmware |
-| Conector e carregador de bateria Li-Po | Evita um módulo de carga separado |
-| USB | Alimentação e gravação do firmware |
-| Toque (opcional) | Útil para configuração; não é necessário para a letra |
+| Processador e memória | ESP32-S3, 16 MB de flash, 8 MB de PSRAM |
+| Tela | IPS de 3,5", 320×480, driver ST7796 por SPI |
+| Toque | Capacitivo, FT6336 |
+| Energia | USB-C e carga de bateria, com AXP2101 |
+| Medidas | 92,4 × 61,0 × 11,5 mm (sem a câmera, que é opcional) |
+| Furos | 4 × M2, em 72,0 × 48,5 mm |
 
-Candidatas:
+Dados do [repositório oficial](https://github.com/waveshareteam/ESP32-S3-Touch-LCD-3.5), que também traz esquemático e modelo 3D para projetar a caixa.
 
-| Modelo | O que se sabe | Conferir antes de comprar |
-| --- | --- | --- |
-| [Elecrow 3,5" ESP32-S3](https://openelab.io/products/elecrow-3-5-inch-esp32-s3-capacitive-ips-touch-display) | IPS 320×480, carregador de bateria, cerca de 54,5 × 101,5 × 10 mm (dados do revendedor) | PSRAM, driver da tela |
-| [Waveshare ESP32-S3-Touch-LCD-3.5](https://docs.waveshare.com/ESP32-S3-Touch-LCD-3.5) | Carga e gestão de bateria pelo AXP2101 | PSRAM, dimensões, driver da tela |
+**Atenção ao nome na compra.** Estas são outras placas, com driver ou processador diferente:
+
+- ESP32-S3-Touch-LCD-3.5**B**: driver AXS15231B por QSPI
+- ESP32-Touch-LCD-3.5 (sem **S3**): ESP32 comum, com menos PSRAM
+- ESP32-S3-Touch-LCD-3.5-**C**: mesma eletrônica, mas com caixa e câmera incluídas
+
+**Por que ela:** o ST7796 por SPI é bem suportado pela biblioteca LovyanGFX. A alternativa da Elecrow usa o ST77922 por QSPI, mais trabalhoso de programar.
 
 ## 2. Demais itens
 

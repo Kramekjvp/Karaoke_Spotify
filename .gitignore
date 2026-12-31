@@ -11,3 +11,7 @@ venv/
 
 # PlatformIO
 .pio/
+
+# Ferramentas de PC do firmware
+firmware/build/
+tela[0-9].png
