@@ -2,7 +2,7 @@
 
 Gadget de mesa estilo karaokê: mostra numa tela de 3,5" a letra da música que está tocando no Spotify, sincronizada quando possível. Roda inteiro num ESP32-S3, sem Raspberry Pi nem servidor local.
 
-**Estado atual:** o protótipo em Python funciona no PC e serve de referência. O firmware do ESP32 ainda não foi escrito; o que está descrito abaixo como firmware é o projeto dele.
+**Estado atual:** o protótipo em Python funciona no PC e serve de referência. O [firmware](firmware/README.md) está na etapa 1: desenha textos fixos, ainda sem Wi-Fi, e falta testá-lo na placa. O restante do que está descrito abaixo como firmware é o projeto dele.
 
 ## Visão geral
 
@@ -20,7 +20,7 @@ flowchart TD
 | # | Ponto | Decisão | Motivo |
 | --- | --- | --- | --- |
 | 1 | Arquitetura | Só ESP32, direto no formato final | Elimina a segunda placa, a segunda fonte e o cartão SD |
-| 2 | Placa | ESP32-S3 com PSRAM e tela de 3,5" (480×320) integrada | Memória para HTTPS, letra e tela; sem jumpers |
+| 2 | Placa | Waveshare ESP32-S3-Touch-LCD-3.5: PSRAM e tela de 3,5" (480×320) integrada | Memória para HTTPS, letra e tela; sem jumpers |
 | 3 | Login | QR code + página HTTPS estática | O Spotify só aceita callback HTTPS ou loopback |
 | 4 | Token | NVS simples agora; avaliar criptografia no fim | Resiste a queda de energia e é fácil de depurar |
 | 5 | Título | Buscar o original; se falhar, o limpo (só palavras inteiras), conferindo a duração | Evita cortes como "Song - Olive Tree" → "Song" |
@@ -89,7 +89,11 @@ O refresh token [vence 6 meses após a autorização](https://developer.spotify.
 | `server.py` | Endpoint `/now` e simulador da tela em `http://localhost:5000` |
 | `karaoke_demo.py` | Demonstração no terminal |
 
-Para rodar: `pip install -r requirements.txt`, `python spotify_auth.py` (uma vez) e `python server.py`.
+Para rodar:
+
+1. Crie um app no [Spotify Developer Dashboard](https://developer.spotify.com/dashboard) com a Redirect URI `http://127.0.0.1:8888/callback`.
+2. Defina a variável de ambiente `SPOTIFY_CLIENT_ID` com o Client ID do app. No Windows: `setx SPOTIFY_CLIENT_ID "seu_client_id"` e abra um novo terminal. No Linux ou macOS: `export SPOTIFY_CLIENT_ID="seu_client_id"`.
+3. Execute `pip install -r requirements.txt`, `python spotify_auth.py` (uma vez) e `python server.py`.
 
 Problemas conhecidos, que o firmware não deve herdar:
 
@@ -102,7 +106,7 @@ Problemas conhecidos, que o firmware não deve herdar:
 
 ## Plano de desenvolvimento
 
-1. [ ] Tela: desenhar um texto fixo próprio, com acentos e quebra de linha
+1. [ ] Tela: desenhar um texto fixo próprio, com acentos e quebra de linha (código pronto; falta testar na placa)
 2. [ ] Wi-Fi e LRCLIB: buscar e sincronizar uma música escolhida no código
 3. [ ] Spotify: música atual, com refresh token gravado à mão
 4. [ ] Login por QR code e portal de configuração do Wi-Fi

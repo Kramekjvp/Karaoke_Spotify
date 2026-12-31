@@ -4,8 +4,8 @@ import os
 from pathlib import Path
 
 # Client ID do app criado no Spotify Developer Dashboard.
-# Pode vir da variável de ambiente SPOTIFY_CLIENT_ID ou ser colado aqui.
-CLIENT_ID = os.environ.get("SPOTIFY_CLIENT_ID", "8055755c8cb241da80759955f642c452")
+# Cada pessoa usa o seu: defina a variável de ambiente SPOTIFY_CLIENT_ID.
+CLIENT_ID = os.environ.get("SPOTIFY_CLIENT_ID", "").strip()
 
 # Precisa ser IGUAL à Redirect URI cadastrada no Dashboard (caractere por caractere).
 REDIRECT_HOST = "127.0.0.1"

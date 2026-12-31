@@ -45,6 +45,8 @@ def load_tokens():
 
 
 def refresh_access_token(refresh_token: str) -> dict:
+    if not config.CLIENT_ID:
+        raise AuthError("Defina a variável de ambiente SPOTIFY_CLIENT_ID.")
     resp = requests.post(
         TOKEN_URL,
         data={
