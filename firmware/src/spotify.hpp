@@ -37,12 +37,18 @@ public:
     Spotify(Http http, std::string clientId, std::string refreshToken,
             std::function<void(const std::string&)> guardar);
 
+    // Conclui o login: troca o código autorizado pelos tokens.
+    Consulta entrar(const std::string& codigo, const std::string& verificador,
+                    const std::string& redirectUri, int64_t agoraMs);
+
     // Pergunta o que está tocando, renovando o access token se preciso.
     Consulta consultar(int64_t agoraMs);
 
 private:
     // Devolve Ok se há um access token válido.
     Consulta renovar(int64_t agoraMs);
+
+    bool guardarTokens(const RespostaHttp& r, int64_t agoraMs);
 
     Http _http;
     std::string _clientId;

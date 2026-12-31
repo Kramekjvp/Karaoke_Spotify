@@ -94,6 +94,25 @@ static void testarSpotify() {
              s.consultar(9999999).tipo == Consulta::PrecisaLogin && rede.pedidos.empty());
 }
 
+static void testarEntrar() {
+    Rede rede;
+    std::string guardado;
+    Spotify s(rede.http(), "id", "", [&](const std::string& t) { guardado = t; });
+    conferir("entrar: sem token pede login", s.consultar(0).tipo == Consulta::PrecisaLogin);
+    rede.respostas = {{400, R"({"error":"invalid_grant"})"}};
+    conferir("entrar: codigo recusado",
+             s.entrar("c", "v", "https://x/", 0).tipo == Consulta::Falha && guardado.empty());
+    rede.pedidos.clear();
+    rede.respostas = {token("A", "R"), {204, ""}};
+    conferir("entrar: guarda o token",
+             s.entrar("c/1", "v", "https://x/", 0).tipo == Consulta::Ok && guardado == "R");
+    conferir("entrar: pedido", rede.pedidos[0].formulario ==
+                                   "grant_type=authorization_code&code=c%2F1&redirect_uri="
+                                   "https%3A%2F%2Fx%2F&client_id=id&code_verifier=v");
+    conferir("entrar: consulta em seguida, sem renovar",
+             s.consultar(1).tipo == Consulta::NadaTocando && rede.pedidos.size() == 2);
+}
+
 // Bancada do controlador: relógio, Spotify e LRCLIB sob controle do teste.
 struct Bancada {
     int64_t agora = 0;
@@ -182,6 +201,13 @@ static void testarControlador() {
     b.ctl.passo();
     conferir("controle: login", b.ultimo().fase == Fase::Login);
 
+    conferir("controle: login sem endereco nao mostra codigo",
+             b.ctl.precisaLogin() && montarQuadro(b.ultimo(), 0).qr.empty());
+    b.ctl.mostrarLogin("10.0.0.2", "aviso");
+    conferir("controle: codigo do login",
+             montarQuadro(b.ultimo(), 0).qr == "http://10.0.0.2/" &&
+                 montarQuadro(b.ultimo(), 0).proxima == "aviso");
+
     // LRCLIB fora do ar: tenta de novo sem parar de acompanhar a música.
     b.demoraBusca = 0;
     b.buscas = 0;
@@ -243,6 +269,7 @@ static void testarTelas() {
 
 int main() {
     testarSpotify();
+    testarEntrar();
     testarControlador();
     testarTelas();
     return resumo();

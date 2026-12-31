@@ -25,5 +25,12 @@ inline const Quadro DEMO[] = {
       "Sexta linha", "Sétima linha"}},
     {Quadro::Karaoke, "Música pausada", "Artista", "Linha anterior", "Linha atual",
      "Próxima linha", {}, true},
+    {Quadro::Qr, "Configurar o aparelho", "", "", "", "Rede não encontrada (só 2,4 GHz)",
+     {"1. Leia o código para entrar na rede Letras-w7km", "Senha: wmkwmkwmkw",
+      "2. Acesse 192.168.4.1"},
+     false, "WIFI:T:WPA;S:Letras-w7km;P:wmkwmkwmkw;;"},
+    {Quadro::Qr, "Entre no Spotify", "", "", "", "O acesso não foi autorizado",
+     {"1. Use o mesmo Wi-Fi no celular", "2. Leia o código e autorize", "Ou acesse 192.168.100.100"},
+     false, "http://192.168.100.100/"},
 };
 inline constexpr size_t DEMO_TOTAL = sizeof(DEMO) / sizeof(DEMO[0]);

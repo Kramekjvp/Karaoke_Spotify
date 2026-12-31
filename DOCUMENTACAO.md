@@ -2,7 +2,7 @@
 
 Gadget de mesa estilo karaokê: mostra numa tela de 3,5" a letra da música que está tocando no Spotify, sincronizada quando possível. Roda inteiro num ESP32-S3, sem Raspberry Pi nem servidor local.
 
-**Estado atual:** o protótipo em Python funciona no PC e serve de referência. O [firmware](firmware/README.md) está na etapa 3: mostra a letra da música que está tocando no Spotify, com o login feito pelo PC. Falta testá-lo na placa. O restante do que está descrito abaixo como firmware é o projeto dele.
+**Estado atual:** o protótipo em Python funciona no PC e serve de referência. O [firmware](firmware/README.md) está na etapa 4: mostra a letra da música que está tocando no Spotify, com o Wi-Fi e o login configurados pelo celular. Falta testá-lo na placa. O restante do que está descrito abaixo como firmware é o projeto dele.
 
 ## Visão geral
 
@@ -47,7 +47,10 @@ flowchart TD
 
 ```mermaid
 stateDiagram-v2
-    [*] --> SemWifi
+    [*] --> Portal: sem rede salva
+    [*] --> SemWifi: com rede salva
+    Portal --> SemWifi: salvou e reiniciou
+    SemWifi --> Portal: 1 min sem conseguir conectar
     SemWifi --> Login: conectou, sem token válido
     SemWifi --> Parado: conectou, com token
     Login --> Parado: autorizado
@@ -67,16 +70,23 @@ Além das transições do diagrama:
 
 - `Pausado` também vale para `SemSincronia` e `SemLetra`, voltando ao estado de origem.
 - Nada tocando leva a `Parado` a partir de qualquer estado de música.
+- Segurar o botão BOOT por 3 s leva a `Portal` a partir de qualquer estado.
 - Token recusado (`invalid_grant`) leva a `Login`; perder o Wi-Fi leva a `SemWifi`, e outras falhas levam a um estado de erro, com novas tentativas cada vez mais espaçadas. Nos dois casos, uma música em andamento continua na tela até o fim, pelo relógio local.
 
 ### Login
 
-1. O ESP32 gera o par PKCE e o `state`, e mostra o QR code com o endereço de autorização.
-2. O celular, na mesma rede Wi-Fi, autoriza no Spotify, que redireciona para a página HTTPS estática.
-3. A página repassa `code` e `state` ao endereço local do ESP32 (que vai embutido no `state`). Ela deve aceitar só endereços de rede privada, para não servir de redirecionador aberto.
+1. O ESP32 mostra um QR code com o próprio endereço na rede (`http://192.168.x.x/`). O endereço de autorização do Spotify tem mais de 300 caracteres e daria um código denso demais para a tela.
+2. O celular, na mesma rede Wi-Fi, abre esse endereço. O ESP32 gera o par PKCE e o `state` e encaminha ao Spotify, que, depois de autorizado, redireciona para a página HTTPS estática ([docs/index.html](docs/index.html)).
+3. A página repassa `code` e `state` ao endereço local do ESP32 (que vai embutido no `state`), no fragmento da URL. Ela aceita só endereços de rede privada, para não servir de redirecionador aberto.
 4. O ESP32 confere o `state` e troca o código pelos tokens. O `code_verifier` nunca sai do aparelho, então o código sozinho não serve a terceiros.
 
 O refresh token [vence 6 meses após a autorização](https://developer.spotify.com/blog/2026-06-18-refresh-token-expiration), e renovar o access token não estende o prazo. O estado `Login` faz parte do uso normal.
+
+### Configuração do Wi-Fi
+
+Sem rede salva, ou com o botão BOOT, o aparelho cria uma rede própria protegida por senha, sorteada a cada vez e mostrada na tela com um QR code. Um DNS local leva qualquer endereço ao formulário, que pede a rede, a senha e o Client ID.
+
+Se a rede salva não conectar em 1 minuto depois de ligar, o portal abre sozinho. Nesse caso, sem ninguém nele por 3 minutos, o aparelho reinicia e tenta a rede de novo, pois o roteador pode só ter demorado a voltar.
 
 ## Protótipo em Python
 
@@ -109,8 +119,8 @@ Problemas conhecidos, que o firmware não deve herdar:
 
 1. [ ] Tela: desenhar um texto fixo próprio, com acentos e quebra de linha (código pronto; falta testar na placa)
 2. [ ] Wi-Fi e LRCLIB: buscar e sincronizar uma música escolhida no código (código pronto; falta testar na placa)
-3. [ ] Spotify: música atual, com refresh token gravado à mão; guardar também o endereço da capa do álbum (código pronto; falta testar na placa)
-4. [ ] Login por QR code e portal de configuração do Wi-Fi
+3. [ ] Spotify: música atual, com renovação do token; guardar também o endereço da capa do álbum (código pronto; falta testar na placa)
+4. [ ] Login por QR code e portal de configuração do Wi-Fi (código pronto; falta testar na placa e publicar a página)
 5. [ ] Design: aparência das letras, fundo liso no estilo do app do Spotify e capa do álbum quando não houver letra
 6. [ ] Bateria e caixa
 7. [ ] Criptografia da NVS

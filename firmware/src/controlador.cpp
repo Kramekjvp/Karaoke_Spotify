@@ -27,6 +27,11 @@ void Controlador::mudarPara(Fase fase, const std::string& detalhe) {
     _d.publicar(_e);
 }
 
+void Controlador::mostrarLogin(const std::string& endereco, const std::string& aviso) {
+    _e.endereco = endereco;
+    mudarPara(Fase::Login, aviso);
+}
+
 bool Controlador::musicaEmAndamento() const {
     if (!_e.comMusica()) return false;
     return !_e.faixa.tocando || _e.posicaoMs(_d.agoraMs()) < _e.faixa.duracaoMs;

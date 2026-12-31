@@ -12,14 +12,15 @@ add_test(NAME texto COMMAND teste_texto)
 
 if(ARDUINOJSON)
   add_library(logica STATIC src/http.cpp src/letra.cpp src/lrclib.cpp src/spotify.cpp
-    src/estado.cpp src/controlador.cpp)
+    src/estado.cpp src/controlador.cpp src/web.cpp src/portal.cpp src/login.cpp)
   target_include_directories(logica PUBLIC ${ARDUINOJSON}/src)
-  foreach(alvo teste_letra teste_spotify buscar)
+  foreach(alvo teste_letra teste_spotify teste_web buscar)
     add_executable(${alvo} testes/${alvo}.cpp)
     target_link_libraries(${alvo} PRIVATE logica)
   endforeach()
   add_test(NAME letra COMMAND teste_letra)
   add_test(NAME spotify COMMAND teste_spotify)
+  add_test(NAME web COMMAND teste_web)
 endif()
 
 if(LOVYANGFX)

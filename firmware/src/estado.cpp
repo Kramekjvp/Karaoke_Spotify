@@ -16,6 +16,23 @@ Quadro montarQuadro(const Estado& e, int64_t agoraMs, int ajusteMs) {
     Quadro q;
     q.estilo = Quadro::Aviso;
     q.proxima = e.detalhe;
+    if (e.fase == Fase::Portal) {
+        q.estilo = Quadro::Qr;
+        q.titulo = "Configurar o aparelho";
+        // Nome e senha são gerados só com letras e números; não precisam de escape.
+        q.qr = "WIFI:T:WPA;S:" + e.redePonto + ";P:" + e.senhaPonto + ";;";
+        q.linhas = {"1. Leia o código para entrar na rede " + e.redePonto,
+                    "Senha: " + e.senhaPonto, "2. Acesse 192.168.4.1"};
+        return q;
+    }
+    if (e.fase == Fase::Login && !e.endereco.empty()) {
+        q.estilo = Quadro::Qr;
+        q.titulo = "Entre no Spotify";
+        q.qr = "http://" + e.endereco + "/";
+        q.linhas = {"1. Use o mesmo Wi-Fi no celular", "2. Leia o código e autorize",
+                    "Ou acesse " + e.endereco};
+        return q;
+    }
     if (!e.comMusica()) {
         q.titulo = "Letras";
         switch (e.fase) {

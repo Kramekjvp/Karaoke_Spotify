@@ -19,6 +19,10 @@ public:
     // Uma rodada. Devolve quantos ms esperar até a próxima.
     int64_t passo();
 
+    bool precisaLogin() const { return _e.fase == Fase::Login; }
+    // Mostra o QR code de login, que leva ao endereço do aparelho.
+    void mostrarLogin(const std::string& endereco, const std::string& aviso);
+
     // Avisa que o Wi-Fi caiu. Uma música em andamento continua na tela.
     void semWifi(const std::string& motivo);
 

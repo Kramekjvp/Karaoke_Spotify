@@ -105,19 +105,26 @@ Consulta Spotify::renovar(int64_t agoraMs) {
                                       codificarUrl(_refreshToken) +
                                       "&client_id=" + codificarUrl(_clientId)});
     if (r.status == 429) return limite(r);
-    JsonDocument doc;
-    const bool json = !deserializeJson(doc, r.corpo);
     if (r.status == 400 || r.status == 401) {
         // invalid_grant = token vencido ou revogado. Insistir não adianta.
+        JsonDocument doc;
+        deserializeJson(doc, r.corpo);
         c.tipo = Consulta::PrecisaLogin;
         c.detalhe = texto(doc["error"]) == "invalid_client" ? "Client ID inválido" : "";
         _refreshToken.clear();
         return c;
     }
     if (r.status != 200) return falhaHttp(r.status);
-    const std::string access = texto(doc["access_token"]);
-    if (!json || access.empty()) return falha("Resposta inválida");
+    if (!guardarTokens(r, agoraMs)) return falha("Resposta inválida");
+    c.tipo = Consulta::Ok;
+    return c;
+}
 
+bool Spotify::guardarTokens(const RespostaHttp& r, int64_t agoraMs) {
+    JsonDocument doc;
+    if (deserializeJson(doc, r.corpo)) return false;
+    const std::string access = texto(doc["access_token"]);
+    if (access.empty()) return false;
     _accessToken = access;
     // Renova um minuto antes de vencer.
     _venceMs = agoraMs + std::max(60, (doc["expires_in"] | 3600) - 60) * 1000LL;
@@ -126,6 +133,20 @@ Consulta Spotify::renovar(int64_t agoraMs) {
         _refreshToken = novo;
         if (_guardar) _guardar(novo);
     }
+    return true;
+}
+
+Consulta Spotify::entrar(const std::string& codigo, const std::string& verificador,
+                         const std::string& redirectUri, int64_t agoraMs) {
+    const RespostaHttp r =
+        _http({URL_TOKEN, "",
+               "grant_type=authorization_code&code=" + codificarUrl(codigo) +
+                   "&redirect_uri=" + codificarUrl(redirectUri) +
+                   "&client_id=" + codificarUrl(_clientId) + "&code_verifier=" + verificador});
+    if (r.status == 429) return limite(r);
+    if (r.status != 200) return falhaHttp(r.status);
+    if (!guardarTokens(r, agoraMs) || _refreshToken.empty()) return falha("Resposta inválida");
+    Consulta c;
     c.tipo = Consulta::Ok;
     return c;
 }

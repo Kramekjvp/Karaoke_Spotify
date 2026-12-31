@@ -8,6 +8,7 @@
 // Máquina de estados do aparelho.
 enum class Fase {
     SemWifi,
+    Portal,       // configuração do Wi-Fi pelo celular
     Login,        // falta autorizar no Spotify
     Parado,       // nada tocando
     Buscando,     // música nova, letra a caminho
@@ -21,6 +22,8 @@ enum class Fase {
 struct Estado {
     Fase fase = Fase::SemWifi;
     std::string detalhe;  // explicação extra dos avisos
+    std::string endereco;  // em Login: o IP do aparelho
+    std::string redePonto, senhaPonto;  // em Portal
     Faixa faixa;
     int64_t lidoEmMs = 0;  // relógio local quando `faixa.progressoMs` foi lido
     std::shared_ptr<const Letra> letra;  // só em ComLetra
