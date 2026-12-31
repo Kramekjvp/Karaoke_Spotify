@@ -14,6 +14,7 @@ constexpr size_t MAX_LINHAS_MEDIA = 5;
 constexpr uint32_t FUNDO = 0x000000u;
 constexpr uint32_t CINZA = 0x8C8C8Cu;
 constexpr uint32_t CINZA_ESCURO = 0x303030u;
+constexpr uint32_t BRANCO = 0xE8E8E8u;
 constexpr uint32_t DESTAQUE = 0x1ED760u;
 
 // Carrega a fonte e devolve o texto quebrado e limitado a `maximo` linhas.
@@ -56,6 +57,18 @@ void desenharQuadro(lgfx::LGFXBase& g, const Quadro& q) {
     escrever(g, preparar(g, FONTE_PEQUENA, q.anterior, 1), yAnterior, CINZA);
     escrever(g, preparar(g, FONTE_PEQUENA, q.proxima, 1), yProxima, CINZA);
 
+    if (q.estilo == Quadro::Texto) {
+        std::vector<std::string> linhas;
+        for (const auto& linha : q.linhas) {
+            const auto uma = preparar(g, FONTE_PEQUENA, linha, 1);
+            linhas.insert(linhas.end(), uma.begin(), uma.end());
+        }
+        escrever(g, linhas, yAnterior, BRANCO);
+        g.unloadFont();
+        g.endWrite();
+        return;
+    }
+
     // Linha atual, centralizada no espaço que sobra. Se não couber na fonte
     // grande, usa a média.
     const std::string atual = q.atual.empty() ? "♪" : q.atual;
@@ -65,7 +78,8 @@ void desenharQuadro(lgfx::LGFXBase& g, const Quadro& q) {
     }
     const int inicio = yAnterior + alturaPequena;
     const int altura = (int)linhas.size() * g.fontHeight();
-    escrever(g, linhas, inicio + (yProxima - inicio - altura) / 2, DESTAQUE);
+    escrever(g, linhas, inicio + (yProxima - inicio - altura) / 2,
+             q.estilo == Quadro::Aviso ? BRANCO : DESTAQUE);
 
     g.unloadFont();
     g.endWrite();
