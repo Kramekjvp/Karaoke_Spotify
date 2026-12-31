@@ -73,8 +73,8 @@ def wait_for_callback() -> dict:
 
 
 def main():
-    if config.CLIENT_ID.startswith("COLE_"):
-        sys.exit("Defina o Client ID em config.py ou na variável SPOTIFY_CLIENT_ID.")
+    if not config.CLIENT_ID:
+        sys.exit("Defina a variável de ambiente SPOTIFY_CLIENT_ID (veja DOCUMENTACAO.md).")
 
     verifier, challenge = make_pkce_pair()
     state = secrets.token_urlsafe(16)

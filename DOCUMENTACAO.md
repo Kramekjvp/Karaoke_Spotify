@@ -89,7 +89,11 @@ O refresh token [vence 6 meses após a autorização](https://developer.spotify.
 | `server.py` | Endpoint `/now` e simulador da tela em `http://localhost:5000` |
 | `karaoke_demo.py` | Demonstração no terminal |
 
-Para rodar: `pip install -r requirements.txt`, `python spotify_auth.py` (uma vez) e `python server.py`.
+Para rodar:
+
+1. Crie um app no [Spotify Developer Dashboard](https://developer.spotify.com/dashboard) com a Redirect URI `http://127.0.0.1:8888/callback`.
+2. Defina a variável de ambiente `SPOTIFY_CLIENT_ID` com o Client ID do app. No Windows: `setx SPOTIFY_CLIENT_ID "seu_client_id"` e abra um novo terminal. No Linux ou macOS: `export SPOTIFY_CLIENT_ID="seu_client_id"`.
+3. Execute `pip install -r requirements.txt`, `python spotify_auth.py` (uma vez) e `python server.py`.
 
 Problemas conhecidos, que o firmware não deve herdar:
 
