@@ -128,7 +128,6 @@ Problemas conhecidos, que o firmware não deve herdar:
 - A espera após o erro 429 ignora `Retry-After`.
 - A busca da letra bloqueia a consulta ao Spotify.
 - `tokens.json` é sobrescrito direto e pode se corromper numa queda de energia.
-- `harmonauta-lyrics-api` é um submódulo sem `.gitmodules`; nada depende dele.
 
 ## Plano de desenvolvimento
 
